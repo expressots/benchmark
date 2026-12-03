@@ -28,10 +28,16 @@ The three columns are three sessions on one machine, each marked reliable by the
 - **The controllers are still behind NestJS, by 6.5%, and behind Express by 20%.** What is left is mostly the design: ExpressoTS makes a container and a controller instance for every request.
 - **Fastify leads by a wide margin**, as expected of an HTTP server measured next to frameworks built on Express.
 
+## The published 4.4.0
+
+4.4.0 was published later the same day, from the code of the "after" column. Measured from npm ([`2026-12-03T2253Z-expressots-4.4.0`](2026-12-03T2253Z-expressots-4.4.0.md)): controllers 6,100 requests a second, NestJS 6,615, Express 8,064. The controllers are at 92.2% of NestJS, against 93.5% for the build.
+
+That session was not a quiet one. Other programs started on the machine while it ran, every server was 8 to 16% slower than in the "after" session, and the three rounds of Fastify, Express and NestJS differ from each other by 13 to 21%, where they differ by 1 to 3% in the "after" session. The runner's limit is 25%, so the result is not marked unreliable, but it is the weaker of the two measurements of the same code. The table above keeps the build's figures. The published packages are to be measured again on an idle machine.
+
 ## What this does not show
 
 - **Not an application.** One route returning a small JSON object measures the framework's own request path. An application spends most of its time in its database, its validation and its own code.
 - **Not a deployment.** The load generator runs on the same machine, over loopback.
-- **Not a release result.** 4.4.0 is not published. The "after" column is a build of `main`, and is measured again on the published packages.
+- **Not yet a clean release result.** The "after" column is a build of `main` at the commit 4.4.0 was published from. The measurement of the published packages was disturbed; see above.
 
 Machine: Intel Core i7-9750H, 12 logical cores, 31 GB, Linux, Node 22.22.1. Method: autocannon 9.0.0, 100 connections, three rounds of 20 seconds per server, medians. The conditions are in [the README](../README.md).

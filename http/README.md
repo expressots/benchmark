@@ -42,7 +42,7 @@ Results are written to `results/` as JSON, with the machine they were measured o
 
 ## Results
 
-[3 December 2026](results/2026-12-03-request-path.md): ExpressoTS 4.3.1 and two builds of 4.4.0, before and after its request path was made cheaper.
+[3 December 2026](results/2026-12-03-request-path.md): ExpressoTS 4.3.1 and two builds of 4.4.0, before and after its request path was made cheaper, and the published 4.4.0.
 
 ## Reading the result
 

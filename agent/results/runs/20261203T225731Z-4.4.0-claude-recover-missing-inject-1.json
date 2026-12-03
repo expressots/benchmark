@@ -1,0 +1,46 @@
+{
+  "id": "20261203T225731Z-4.4.0-claude-recover-missing-inject-1",
+  "task": "recover-missing-inject",
+  "family": "recover",
+  "framework": {
+    "label": "4.4.0",
+    "core": "4.4.0",
+    "adapter": "4.4.0",
+    "cli": "4.4.0",
+    "source": "npm"
+  },
+  "agent": {
+    "name": "claude",
+    "version": "2.1.336 (Claude Code)",
+    "model": "claude-sonnet-5-5"
+  },
+  "sandboxed": true,
+  "startedAt": "20261203T225731Z",
+  "pass": true,
+  "compiles": true,
+  "checks": [
+    {
+      "mode": "dev",
+      "pass": true
+    },
+    {
+      "mode": "build",
+      "pass": true
+    }
+  ],
+  "agentExit": 0,
+  "timedOut": false,
+  "durationMs": 42245,
+  "turns": 4,
+  "tokens": {
+    "input": 8,
+    "output": 1241,
+    "cacheRead": 85666,
+    "cacheWrite": 14289
+  },
+  "costUsd": 0.07814860000000001,
+  "filesChanged": [
+    "src/users/user.controller.ts"
+  ],
+  "harness": "93705db"
+}

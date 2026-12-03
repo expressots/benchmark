@@ -1,0 +1,43 @@
+{
+  "id": "20261203T225440Z-4.4.0-claude-recover-body-not-parsed-1",
+  "task": "recover-body-not-parsed",
+  "family": "recover",
+  "framework": {
+    "label": "4.4.0",
+    "core": "4.4.0",
+    "adapter": "4.4.0",
+    "cli": "4.4.0",
+    "source": "npm"
+  },
+  "agent": {
+    "name": "claude",
+    "version": "2.1.336 (Claude Code)",
+    "model": "claude-sonnet-5-5"
+  },
+  "sandboxed": true,
+  "startedAt": "20261203T225440Z",
+  "pass": true,
+  "compiles": true,
+  "checks": [
+    {
+      "mode": "dev",
+      "pass": true
+    }
+  ],
+  "agentExit": 0,
+  "timedOut": false,
+  "durationMs": 17311,
+  "turns": 4,
+  "tokens": {
+    "input": 8,
+    "output": 1108,
+    "cacheRead": 85261,
+    "cacheWrite": 13062
+  },
+  "costUsd": 0.0718701,
+  "filesChanged": [
+    "src/app.ts",
+    "test/users.spec.ts"
+  ],
+  "harness": "93705db"
+}

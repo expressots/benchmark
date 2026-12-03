@@ -1,0 +1,478 @@
+{
+  "date": "2026-12-03",
+  "expressots": {
+    "label": "4.4.0",
+    "version": "4.4.0"
+  },
+  "method": {
+    "rounds": 3,
+    "durationSeconds": 20,
+    "connections": 100,
+    "fixedRatePerSecond": 1000,
+    "tool": "autocannon 9.0.0"
+  },
+  "reliable": true,
+  "loadAverage": {
+    "before": 0.4,
+    "after": 3.4
+  },
+  "machine": {
+    "cpu": "Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz",
+    "cores": 12,
+    "memoryGb": 31,
+    "os": "Linux 7.3.6-3-cachyos",
+    "node": "v22.22.1"
+  },
+  "results": [
+    {
+      "name": "Fastify",
+      "kind": "HTTP server",
+      "version": "5.12.8",
+      "fixedLoad": {
+        "latencyAverageMs": 2.22,
+        "latencyP50Ms": 2,
+        "latencyP90Ms": 3,
+        "latencyP99Ms": 24,
+        "errors": 0
+      },
+      "saturation": {
+        "requestsPerSecond": 34611,
+        "latencyP99Ms": 5,
+        "errors": 0
+      },
+      "spread": 1.21,
+      "rounds": {
+        "fixed": [
+          {
+            "requestsPerSecond": 1000,
+            "latency": {
+              "average": 1.93,
+              "p50": 2,
+              "p90": 3,
+              "p99": 10,
+              "max": 45
+            },
+            "errors": 0
+          },
+          {
+            "requestsPerSecond": 1000,
+            "latency": {
+              "average": 2.9,
+              "p50": 2,
+              "p90": 5,
+              "p99": 26,
+              "max": 66
+            },
+            "errors": 0
+          },
+          {
+            "requestsPerSecond": 1000,
+            "latency": {
+              "average": 2.22,
+              "p50": 2,
+              "p90": 3,
+              "p99": 24,
+              "max": 43
+            },
+            "errors": 0
+          }
+        ],
+        "saturated": [
+          {
+            "requestsPerSecond": 41000,
+            "latency": {
+              "average": 2.05,
+              "p50": 2,
+              "p90": 2,
+              "p99": 4,
+              "max": 11
+            },
+            "errors": 0
+          },
+          {
+            "requestsPerSecond": 34611,
+            "latency": {
+              "average": 2.35,
+              "p50": 2,
+              "p90": 3,
+              "p99": 5,
+              "max": 21
+            },
+            "errors": 0
+          },
+          {
+            "requestsPerSecond": 33932,
+            "latency": {
+              "average": 2.42,
+              "p50": 2,
+              "p90": 3,
+              "p99": 5,
+              "max": 102
+            },
+            "errors": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "Express",
+      "kind": "HTTP server",
+      "version": "5.2.1",
+      "fixedLoad": {
+        "latencyAverageMs": 7.43,
+        "latencyP50Ms": 6,
+        "latencyP90Ms": 11,
+        "latencyP99Ms": 63,
+        "errors": 0
+      },
+      "saturation": {
+        "requestsPerSecond": 8064,
+        "latencyP99Ms": 21,
+        "errors": 0
+      },
+      "spread": 1.18,
+      "rounds": {
+        "fixed": [
+          {
+            "requestsPerSecond": 1001,
+            "latency": {
+              "average": 6.1,
+              "p50": 6,
+              "p90": 11,
+              "p99": 15,
+              "max": 93
+            },
+            "errors": 0
+          },
+          {
+            "requestsPerSecond": 1000,
+            "latency": {
+              "average": 7.43,
+              "p50": 6,
+              "p90": 11,
+              "p99": 63,
+              "max": 135
+            },
+            "errors": 0
+          },
+          {
+            "requestsPerSecond": 1000,
+            "latency": {
+              "average": 8.98,
+              "p50": 7,
+              "p90": 13,
+              "p99": 85,
+              "max": 169
+            },
+            "errors": 0
+          }
+        ],
+        "saturated": [
+          {
+            "requestsPerSecond": 8621,
+            "latency": {
+              "average": 11.13,
+              "p50": 10,
+              "p90": 14,
+              "p99": 17,
+              "max": 568
+            },
+            "errors": 0
+          },
+          {
+            "requestsPerSecond": 8064,
+            "latency": {
+              "average": 11.91,
+              "p50": 11,
+              "p90": 15,
+              "p99": 21,
+              "max": 595
+            },
+            "errors": 0
+          },
+          {
+            "requestsPerSecond": 7331,
+            "latency": {
+              "average": 13.13,
+              "p50": 13,
+              "p90": 16,
+              "p99": 21,
+              "max": 692
+            },
+            "errors": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "ExpressoTS micro()",
+      "kind": "Framework, functional API",
+      "version": "4.4.0",
+      "fixedLoad": {
+        "latencyAverageMs": 9.04,
+        "latencyP50Ms": 7,
+        "latencyP90Ms": 14,
+        "latencyP99Ms": 77,
+        "errors": 0
+      },
+      "saturation": {
+        "requestsPerSecond": 6967,
+        "latencyP99Ms": 21,
+        "errors": 0
+      },
+      "spread": 1.12,
+      "rounds": {
+        "fixed": [
+          {
+            "requestsPerSecond": 1000,
+            "latency": {
+              "average": 8.74,
+              "p50": 7,
+              "p90": 13,
+              "p99": 77,
+              "max": 158
+            },
+            "errors": 0
+          },
+          {
+            "requestsPerSecond": 1000,
+            "latency": {
+              "average": 9.04,
+              "p50": 7,
+              "p90": 14,
+              "p99": 74,
+              "max": 159
+            },
+            "errors": 0
+          },
+          {
+            "requestsPerSecond": 1000,
+            "latency": {
+              "average": 9.66,
+              "p50": 8,
+              "p90": 14,
+              "p99": 91,
+              "max": 189
+            },
+            "errors": 0
+          }
+        ],
+        "saturated": [
+          {
+            "requestsPerSecond": 7555,
+            "latency": {
+              "average": 12.72,
+              "p50": 12,
+              "p90": 15,
+              "p99": 19,
+              "max": 707
+            },
+            "errors": 0
+          },
+          {
+            "requestsPerSecond": 6967,
+            "latency": {
+              "average": 13.85,
+              "p50": 13,
+              "p90": 16,
+              "p99": 23,
+              "max": 725
+            },
+            "errors": 0
+          },
+          {
+            "requestsPerSecond": 6724,
+            "latency": {
+              "average": 14.37,
+              "p50": 14,
+              "p90": 17,
+              "p99": 21,
+              "max": 777
+            },
+            "errors": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "ExpressoTS",
+      "kind": "Framework, controllers and DI",
+      "version": "4.4.0",
+      "fixedLoad": {
+        "latencyAverageMs": 10.35,
+        "latencyP50Ms": 8,
+        "latencyP90Ms": 16,
+        "latencyP99Ms": 88,
+        "errors": 0
+      },
+      "saturation": {
+        "requestsPerSecond": 6100,
+        "latencyP99Ms": 26,
+        "errors": 0
+      },
+      "spread": 1.05,
+      "rounds": {
+        "fixed": [
+          {
+            "requestsPerSecond": 1000,
+            "latency": {
+              "average": 9.74,
+              "p50": 8,
+              "p90": 15,
+              "p99": 78,
+              "max": 166
+            },
+            "errors": 0
+          },
+          {
+            "requestsPerSecond": 1000,
+            "latency": {
+              "average": 11.14,
+              "p50": 8,
+              "p90": 16,
+              "p99": 112,
+              "max": 215
+            },
+            "errors": 0
+          },
+          {
+            "requestsPerSecond": 1000,
+            "latency": {
+              "average": 10.35,
+              "p50": 8,
+              "p90": 16,
+              "p99": 88,
+              "max": 190
+            },
+            "errors": 0
+          }
+        ],
+        "saturated": [
+          {
+            "requestsPerSecond": 6348,
+            "latency": {
+              "average": 15.25,
+              "p50": 14,
+              "p90": 19,
+              "p99": 26,
+              "max": 1061
+            },
+            "errors": 0
+          },
+          {
+            "requestsPerSecond": 6030,
+            "latency": {
+              "average": 16.08,
+              "p50": 15,
+              "p90": 20,
+              "p99": 24,
+              "max": 844
+            },
+            "errors": 0
+          },
+          {
+            "requestsPerSecond": 6100,
+            "latency": {
+              "average": 15.89,
+              "p50": 15,
+              "p90": 19,
+              "p99": 29,
+              "max": 832
+            },
+            "errors": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "NestJS",
+      "kind": "Framework, controllers and DI",
+      "version": "12.6.3",
+      "fixedLoad": {
+        "latencyAverageMs": 9.57,
+        "latencyP50Ms": 8,
+        "latencyP90Ms": 14,
+        "latencyP99Ms": 84,
+        "errors": 0
+      },
+      "saturation": {
+        "requestsPerSecond": 6615,
+        "latencyP99Ms": 23,
+        "errors": 0
+      },
+      "spread": 1.13,
+      "rounds": {
+        "fixed": [
+          {
+            "requestsPerSecond": 1000,
+            "latency": {
+              "average": 8.9,
+              "p50": 7,
+              "p90": 14,
+              "p99": 72,
+              "max": 159
+            },
+            "errors": 0
+          },
+          {
+            "requestsPerSecond": 1000,
+            "latency": {
+              "average": 9.57,
+              "p50": 8,
+              "p90": 14,
+              "p99": 84,
+              "max": 177
+            },
+            "errors": 0
+          },
+          {
+            "requestsPerSecond": 1000,
+            "latency": {
+              "average": 10.59,
+              "p50": 8,
+              "p90": 15,
+              "p99": 108,
+              "max": 212
+            },
+            "errors": 0
+          }
+        ],
+        "saturated": [
+          {
+            "requestsPerSecond": 7325,
+            "latency": {
+              "average": 13.16,
+              "p50": 12,
+              "p90": 15,
+              "p99": 21,
+              "max": 716
+            },
+            "errors": 0
+          },
+          {
+            "requestsPerSecond": 6615,
+            "latency": {
+              "average": 14.62,
+              "p50": 14,
+              "p90": 17,
+              "p99": 23,
+              "max": 56
+            },
+            "errors": 0
+          },
+          {
+            "requestsPerSecond": 6494,
+            "latency": {
+              "average": 14.9,
+              "p50": 14,
+              "p90": 18,
+              "p99": 24,
+              "max": 738
+            },
+            "errors": 0
+          }
+        ]
+      }
+    }
+  ]
+}
