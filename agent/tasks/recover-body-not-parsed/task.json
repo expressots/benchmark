@@ -1,0 +1,8 @@
+{
+    "family": "recover",
+    "title": "A request body that never arrives",
+    "prompt": "POST /api/users with a JSON body answers 500. Fix it so that it creates the user.",
+    "modes": [
+        "dev"
+    ]
+}

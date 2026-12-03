@@ -1,0 +1,47 @@
+{
+  "id": "20261202T234059Z-4.4.0-local-claude-recover-validation-skipped-1",
+  "task": "recover-validation-skipped",
+  "family": "recover",
+  "framework": {
+    "label": "4.4.0-local",
+    "core": "4.3.1",
+    "adapter": "4.3.1",
+    "cli": "4.3.1",
+    "source": "local",
+    "commit": "6f73411d"
+  },
+  "agent": {
+    "name": "claude",
+    "version": "2.1.334 (Claude Code)",
+    "model": "claude-sonnet-5-5"
+  },
+  "sandboxed": true,
+  "startedAt": "20261202T234059Z",
+  "pass": true,
+  "compiles": true,
+  "checks": [
+    {
+      "mode": "dev",
+      "pass": true
+    },
+    {
+      "mode": "build",
+      "pass": true
+    }
+  ],
+  "agentExit": 0,
+  "timedOut": false,
+  "durationMs": 29356,
+  "turns": 4,
+  "tokens": {
+    "input": 8,
+    "output": 1588,
+    "cacheRead": 90406,
+    "cacheWrite": 18063
+  },
+  "costUsd": 0.0971886,
+  "filesChanged": [
+    "src/users/user.controller.ts"
+  ],
+  "harness": "uncommitted"
+}

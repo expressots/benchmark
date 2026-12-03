@@ -1,0 +1,42 @@
+{
+  "id": "20261202T231737Z-4.3.1-claude-recover-controller-not-served-2",
+  "task": "recover-controller-not-served",
+  "family": "recover",
+  "framework": {
+    "label": "4.3.1",
+    "core": "4.3.1",
+    "adapter": "4.3.1",
+    "cli": "4.3.1",
+    "source": "npm"
+  },
+  "agent": {
+    "name": "claude",
+    "version": "2.1.334 (Claude Code)",
+    "model": "claude-sonnet-5-5"
+  },
+  "sandboxed": true,
+  "startedAt": "20261202T231737Z",
+  "pass": true,
+  "compiles": true,
+  "checks": [
+    {
+      "mode": "dev",
+      "pass": true
+    }
+  ],
+  "agentExit": 0,
+  "timedOut": false,
+  "durationMs": 12997,
+  "turns": 4,
+  "tokens": {
+    "input": 8,
+    "output": 1055,
+    "cacheRead": 82159,
+    "cacheWrite": 12367
+  },
+  "costUsd": 0.0682499,
+  "filesChanged": [
+    "src/app.module.ts"
+  ],
+  "harness": "uncommitted"
+}

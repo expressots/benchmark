@@ -1,0 +1,35 @@
+{
+    "name": "users-api",
+    "version": "1.0.0",
+    "private": true,
+    "description": "A small ExpressoTS application: the starting point of every benchmark task",
+    "main": "dist/src/main.js",
+    "engines": {
+        "node": ">=20.19.0"
+    },
+    "scripts": {
+        "dev": "expressots dev",
+        "build": "expressots build",
+        "prod": "expressots prod",
+        "start:once": "tsx src/main.ts",
+        "test": "jest --runInBand"
+    },
+    "dependencies": {
+        "@expressots/adapter-express": "__FRAMEWORK__",
+        "@expressots/core": "__FRAMEWORK__",
+        "@expressots/shared": "__FRAMEWORK__",
+        "class-transformer": "0.5.1",
+        "class-validator": "0.14.3",
+        "express": "5.2.1"
+    },
+    "devDependencies": {
+        "@expressots/cli": "__FRAMEWORK__",
+        "@types/express": "5.0.6",
+        "@types/jest": "30.0.0",
+        "@types/node": "25.0.3",
+        "jest": "30.2.0",
+        "ts-jest": "29.4.6",
+        "tsx": "4.21.0",
+        "typescript": "5.9.3"
+    }
+}

@@ -1,0 +1,92 @@
+// Summarise the recorded runs: node agent/harness/report.ts
+//
+// Reads results/runs/*.json and writes results/summary.md.
+
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { RESULTS, median, readJson } from "./lib.ts";
+
+interface Run {
+    task: string;
+    framework: { label: string; core: string; commit?: string };
+    agent: { name: string; version: string; model?: string };
+    pass: boolean;
+    durationMs: number;
+    turns?: number;
+    tokens?: { input: number; output: number; cacheRead: number; cacheWrite: number };
+    costUsd?: number;
+}
+
+const dir = path.join(RESULTS, "runs");
+const runs = fs.existsSync(dir)
+    ? fs
+          .readdirSync(dir)
+          .filter((name) => name.endsWith(".json"))
+          .map((name) => readJson<Run>(path.join(dir, name)))
+    : [];
+const measured = runs.filter((run) => run.agent.name !== "none" && run.agent.name !== "reference");
+
+const total = (run: Run): number | undefined =>
+    run.tokens ? run.tokens.input + run.tokens.output + run.tokens.cacheRead + run.tokens.cacheWrite : undefined;
+const defined = (values: Array<number | undefined>): number[] =>
+    values.filter((value): value is number => value !== undefined);
+const show = (value: number | undefined, unit = ""): string =>
+    value === undefined ? "-" : `${value.toLocaleString("en-US")}${unit}`;
+
+function row(label: string[], group: Run[]): string {
+    const passed = group.filter((run) => run.pass).length;
+    const cost = defined(group.map((run) => run.costUsd));
+    return `| ${[
+        ...label,
+        `${passed} of ${group.length}`,
+        show(median(defined(group.map((run) => run.turns)))),
+        show(median(defined(group.map(total)))),
+        show(median(defined(group.map((run) => run.tokens?.output)))),
+        show(median(group.map((run) => Math.round(run.durationMs / 1000))), " s"),
+        cost.length ? `$${(cost.reduce((a, b) => a + b, 0) / cost.length).toFixed(2)}` : "-",
+    ].join(" | ")} |`;
+}
+
+function groupBy<T>(items: T[], key: (item: T) => string): Map<string, T[]> {
+    const groups = new Map<string, T[]>();
+    for (const item of items) {
+        const k = key(item);
+        groups.set(k, [...(groups.get(k) ?? []), item]);
+    }
+    return groups;
+}
+
+const lines: string[] = ["# Agent benchmark results", ""];
+if (measured.length === 0) {
+    lines.push("No agent runs are recorded yet.");
+} else {
+    const head = "Passed | Turns | Tokens | Output tokens | Time | Cost per run |";
+    const rule = "--- | --- | --- | --- | --- | --- |";
+    const byAgent = groupBy(
+        measured,
+        (run) => `${run.agent.name} (${run.agent.model ?? "default model"}, ${run.agent.version})`,
+    );
+    for (const [agentKey, ofAgent] of byAgent) {
+        lines.push(`## ${agentKey}`, "");
+        lines.push("Every task together. Turns, tokens and time are medians over the runs; cost is the mean.", "");
+        lines.push(`| Framework | ${head}`, `| --- | ${rule}`);
+        for (const [framework, group] of [...groupBy(ofAgent, (run) => run.framework.label)].sort()) {
+            lines.push(row([framework], group));
+        }
+        lines.push("", "By task:", "", `| Task | Framework | ${head}`, `| --- | --- | ${rule}`);
+        for (const [task, ofTask] of [...groupBy(ofAgent, (run) => run.task)].sort()) {
+            for (const [framework, group] of [...groupBy(ofTask, (run) => run.framework.label)].sort()) {
+                lines.push(row([task, framework], group));
+            }
+        }
+        lines.push("");
+    }
+    lines.push(
+        "Tokens are everything the model read and wrote in the run, cached input included. " +
+            "Turns are counted by the agent itself, so they compare across frameworks for one agent and not across agents.",
+    );
+}
+
+fs.mkdirSync(RESULTS, { recursive: true });
+fs.writeFileSync(path.join(RESULTS, "summary.md"), lines.join("\n") + "\n");
+console.log(lines.join("\n"));

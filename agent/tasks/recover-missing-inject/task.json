@@ -1,0 +1,9 @@
+{
+    "family": "recover",
+    "title": "A constructor parameter the dev server cannot resolve",
+    "prompt": "`npm test` passes, but the application fails to start with `npm run dev`. Fix it so that it starts with `npm run dev` and the tests still pass.",
+    "modes": [
+        "dev",
+        "build"
+    ]
+}

@@ -1,0 +1,9 @@
+{
+    "family": "recover",
+    "title": "Validation that does not run in development",
+    "prompt": "POST /api/users must answer 400 when `email` is not an email address or `name` is shorter than 2 characters, and create the user otherwise. With `npm run dev` it accepts every body. Fix it.",
+    "modes": [
+        "dev",
+        "build"
+    ]
+}

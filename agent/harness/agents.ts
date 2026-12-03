@@ -1,0 +1,167 @@
+// The programs that attempt a task.
+//
+// Two of them are not agents and cost nothing: `none` changes nothing, so
+// every task must fail under it, and `reference` applies the known fix,
+// so every task must pass under it. Together they show that a task
+// measures what it says before a model is asked to attempt it.
+
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+import { overlay, runGroup, sh } from "./lib.ts";
+import type { Task } from "./tasks.ts";
+
+export interface AgentOutcome {
+    exitStatus: number | null;
+    timedOut: boolean;
+    durationMs: number;
+    /** Model turns, as the agent itself counts them. Not comparable across agents. */
+    turns?: number;
+    tokens?: { input: number; output: number; cacheRead: number; cacheWrite: number };
+    costUsd?: number;
+    model?: string;
+    /** Everything the agent printed. Kept on this machine, never committed. */
+    raw: string;
+}
+
+export interface AgentRequest {
+    workspace: string;
+    task: Task;
+    model?: string;
+    timeoutMs: number;
+    /** Confine the agent to its workspace with bubblewrap. */
+    sandbox: boolean;
+    /** Paths outside the workspace the project refers to, such as packed tarballs. */
+    readable: string[];
+}
+
+export interface Agent {
+    name: string;
+    version(): string;
+    run(request: AgentRequest): Promise<AgentOutcome>;
+}
+
+const home = os.homedir();
+
+const untimed = (raw = ""): AgentOutcome => ({ exitStatus: 0, timedOut: false, durationMs: 0, raw });
+
+/** What an agent needs from the home folder besides its workspace. */
+interface HomeAccess {
+    /** Files and folders it must be able to write: its sign-in and state. */
+    write: string[];
+    /** Folders it only reads. */
+    read: string[];
+}
+
+/**
+ * Wrap a command so that the agent sees the system, read-only, and of the
+ * home folder only what is named: its workspace, its own sign-in, and the
+ * Node installation it runs on. Everything else under home is hidden,
+ * which includes this repository (the hidden checks and the reference
+ * fixes) and any checkout of the framework's source. It gets a private
+ * /tmp and its own process tree, which ends with it.
+ */
+function sandboxed(request: AgentRequest, access: HomeAccess, command: string[]): string[] {
+    const existing = (paths: string[]): string[] => paths.filter((item) => fs.existsSync(item));
+    // Node and the agent programs installed with it.
+    const runtime = [path.dirname(path.dirname(process.execPath))];
+    const read = existing([...runtime, ...access.read, ...request.readable]);
+    const write = existing([request.workspace, ...access.write]);
+    return [
+        "bwrap",
+        "--die-with-parent",
+        "--unshare-pid",
+        "--ro-bind", "/", "/",
+        "--dev", "/dev",
+        "--proc", "/proc",
+        "--tmpfs", "/tmp",
+        "--tmpfs", home,
+        ...read.flatMap((item) => ["--ro-bind", item, item]),
+        ...write.flatMap((item) => ["--bind", item, item]),
+        "--setenv", "npm_config_cache", "/tmp/npm-cache",
+        "--chdir", request.workspace,
+        ...command,
+    ];
+}
+
+function launch(request: AgentRequest, access: HomeAccess, command: string[]) {
+    const argv = request.sandbox ? sandboxed(request, access, command) : command;
+    return runGroup(argv[0], argv.slice(1), {
+        cwd: request.workspace,
+        timeoutMs: request.timeoutMs,
+        // Nothing of the session that started the harness leaks into the agent.
+        env: { CLAUDECODE: undefined, CLAUDE_CODE_ENTRYPOINT: undefined, NO_COLOR: "1" },
+    });
+}
+
+export const agents: Record<string, Agent> = {
+    none: {
+        name: "none",
+        version: () => "-",
+        run: async () => untimed(),
+    },
+
+    reference: {
+        name: "reference",
+        version: () => "-",
+        run: async ({ workspace, task }) => {
+            overlay(path.join(task.dir, "solution"), workspace);
+            return untimed();
+        },
+    },
+
+    claude: {
+        name: "claude",
+        version: () => sh("claude", ["--version"]).stdout.trim(),
+        run: async (request) => {
+            // Its sign-in and its configuration, and nothing else of ~/.claude:
+            // not the memory, sessions or settings of the person running this.
+            const access = {
+                write: [path.join(home, ".claude", ".credentials.json"), path.join(home, ".claude.json")],
+                read: [],
+            };
+            const done = await launch(request, access, [
+                "claude",
+                "-p", request.task.prompt,
+                "--output-format", "json",
+                // Edits and commands are allowed up front: nobody is there to
+                // be asked. No MCP servers and no settings of the person
+                // running the benchmark, so the agent sees only the project.
+                "--permission-mode", "acceptEdits",
+                "--allowedTools", "Bash,Edit,Write,Read,Glob,Grep",
+                "--strict-mcp-config",
+                "--setting-sources", "project",
+                "--no-session-persistence",
+                ...(request.model ? ["--model", request.model] : []),
+            ]);
+            const outcome: AgentOutcome = {
+                exitStatus: done.status,
+                timedOut: done.timedOut,
+                durationMs: done.ms,
+                raw: done.stdout + (done.stderr ? `\n--- stderr ---\n${done.stderr}` : ""),
+            };
+            try {
+                const result = JSON.parse(done.stdout) as {
+                    num_turns?: number;
+                    total_cost_usd?: number;
+                    usage?: Record<string, number>;
+                    modelUsage?: Record<string, unknown>;
+                };
+                outcome.turns = result.num_turns;
+                outcome.costUsd = result.total_cost_usd;
+                if (result.usage) {
+                    outcome.tokens = {
+                        input: result.usage.input_tokens ?? 0,
+                        output: result.usage.output_tokens ?? 0,
+                        cacheRead: result.usage.cache_read_input_tokens ?? 0,
+                        cacheWrite: result.usage.cache_creation_input_tokens ?? 0,
+                    };
+                }
+                outcome.model = Object.keys(result.modelUsage ?? {}).join(", ") || request.model;
+            } catch {
+                // Not JSON: the run ended some other way. The raw output says how.
+            }
+            return outcome;
+        },
+    },
+};

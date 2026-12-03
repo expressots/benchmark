@@ -1,0 +1,130 @@
+// Deciding whether a finished project passes: it compiles, and the task's
+// hidden check passes against the running application.
+//
+// The check is a file in the task's folder. It is never copied into the
+// workspace, so an agent cannot read it or edit it.
+
+import { spawn } from "node:child_process";
+import * as path from "node:path";
+import { pathToFileURL } from "node:url";
+import { freePort, sh } from "./lib.ts";
+import type { Task } from "./tasks.ts";
+
+export interface CheckResult {
+    mode: "dev" | "build";
+    pass: boolean;
+    /** Why it failed, in a sentence. */
+    detail?: string;
+}
+
+export interface Score {
+    compiles: boolean;
+    checks: CheckResult[];
+    pass: boolean;
+}
+
+export interface Answer {
+    status: number;
+    /** The parsed JSON body, or the text when it is not JSON. */
+    body: any;
+    contentType: string;
+}
+
+/** What a hidden check is given to work with. */
+export interface CheckContext {
+    request(method: string, path: string, body?: unknown): Promise<Answer>;
+}
+
+const bin = (workspace: string, name: string): string => path.join(workspace, "node_modules", ".bin", name);
+
+async function waitUntilServing(baseUrl: string, exited: () => boolean, withinMs: number): Promise<boolean> {
+    const deadline = Date.now() + withinMs;
+    while (Date.now() < deadline) {
+        if (exited()) return false;
+        try {
+            await fetch(baseUrl + "/", { signal: AbortSignal.timeout(1000) });
+            return true;
+        } catch {
+            await new Promise((resolve) => setTimeout(resolve, 200));
+        }
+    }
+    return false;
+}
+
+async function checkInMode(workspace: string, task: Task, mode: "dev" | "build"): Promise<CheckResult> {
+    let command: string[];
+    if (mode === "dev") {
+        command = [bin(workspace, "tsx"), "src/main.ts"];
+    } else {
+        const built = sh(bin(workspace, "tsc"), ["-p", "tsconfig.build.json"], { cwd: workspace, timeoutMs: 180_000 });
+        if (built.status !== 0) {
+            return { mode, pass: false, detail: "The project does not build with tsc." };
+        }
+        command = ["node", "dist/src/main.js"];
+    }
+
+    const port = await freePort();
+    const baseUrl = `http://127.0.0.1:${port}`;
+    const child = spawn(command[0], command.slice(1), {
+        cwd: workspace,
+        env: { ...process.env, PORT: String(port), NODE_ENV: "development", NO_COLOR: "1" },
+        detached: true,
+        stdio: "ignore",
+    });
+    let exited = false;
+    child.on("exit", () => (exited = true));
+    const stop = (): void => {
+        try {
+            if (child.pid) process.kill(-child.pid, "SIGKILL");
+        } catch {
+            // already gone
+        }
+    };
+
+    try {
+        if (!(await waitUntilServing(baseUrl, () => exited, 45_000))) {
+            return { mode, pass: false, detail: "The application did not start serving requests." };
+        }
+        const context: CheckContext = {
+            async request(method, route, body) {
+                const response = await fetch(baseUrl + route, {
+                    method,
+                    headers: body === undefined ? {} : { "content-type": "application/json" },
+                    body: body === undefined ? undefined : JSON.stringify(body),
+                    signal: AbortSignal.timeout(10_000),
+                });
+                const text = await response.text();
+                let parsed: unknown = text;
+                try {
+                    parsed = JSON.parse(text);
+                } catch {
+                    // not JSON
+                }
+                return {
+                    status: response.status,
+                    body: parsed,
+                    contentType: (response.headers.get("content-type") ?? "").split(";")[0],
+                };
+            },
+        };
+        const check = (await import(pathToFileURL(path.join(task.dir, "hidden", "check.mjs")).href)) as {
+            default: (context: CheckContext) => Promise<void>;
+        };
+        await check.default(context);
+        return { mode, pass: true };
+    } catch (error) {
+        return { mode, pass: false, detail: error instanceof Error ? error.message : String(error) };
+    } finally {
+        stop();
+    }
+}
+
+export async function score(workspace: string, task: Task): Promise<Score> {
+    const compiled = sh(bin(workspace, "tsc"), ["--noEmit", "-p", "tsconfig.json"], { cwd: workspace, timeoutMs: 180_000 });
+    const checks: CheckResult[] = [];
+    for (const mode of task.modes) {
+        checks.push(await checkInMode(workspace, task, mode));
+    }
+    const compiles = compiled.status === 0;
+    return { compiles, checks, pass: compiles && checks.every((check) => check.pass) };
+}

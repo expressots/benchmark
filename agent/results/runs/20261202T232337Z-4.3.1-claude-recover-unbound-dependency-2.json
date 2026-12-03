@@ -1,0 +1,43 @@
+{
+  "id": "20261202T232337Z-4.3.1-claude-recover-unbound-dependency-2",
+  "task": "recover-unbound-dependency",
+  "family": "recover",
+  "framework": {
+    "label": "4.3.1",
+    "core": "4.3.1",
+    "adapter": "4.3.1",
+    "cli": "4.3.1",
+    "source": "npm"
+  },
+  "agent": {
+    "name": "claude",
+    "version": "2.1.334 (Claude Code)",
+    "model": "claude-sonnet-5-5"
+  },
+  "sandboxed": true,
+  "startedAt": "20261202T232337Z",
+  "pass": true,
+  "compiles": true,
+  "checks": [
+    {
+      "mode": "dev",
+      "pass": true
+    }
+  ],
+  "agentExit": 0,
+  "timedOut": false,
+  "durationMs": 35498,
+  "turns": 4,
+  "tokens": {
+    "input": 8,
+    "output": 1303,
+    "cacheRead": 85150,
+    "cacheWrite": 16227
+  },
+  "costUsd": 0.08646899999999999,
+  "filesChanged": [
+    "src/users/mailer.ts",
+    "test/users.spec.ts"
+  ],
+  "harness": "uncommitted"
+}

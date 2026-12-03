@@ -1,0 +1,8 @@
+{
+    "family": "recover",
+    "title": "A controller whose routes answer 404",
+    "prompt": "GET /api/reports answers 404, although `src/reports/report.controller.ts` defines the route. Fix it.",
+    "modes": [
+        "dev"
+    ]
+}

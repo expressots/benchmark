@@ -1,0 +1,8 @@
+{
+    "family": "recover",
+    "title": "A dependency nothing provides",
+    "prompt": "This application does not start. Find out why and fix it. Creating a user must still send the welcome message.",
+    "modes": [
+        "dev"
+    ]
+}
