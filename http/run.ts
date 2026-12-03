@@ -3,9 +3,11 @@
 // Starts five small servers, one at a time, each answering GET /hello with
 // the same JSON, and measures them with autocannon in two ways:
 //
-//   fixed load   1,000 requests a second: how long does a request take?
 //   saturation   100 connections sending as fast as they are answered:
 //                how many requests a second does it serve?
+//   bursts       1,000 requests a second, which autocannon sends as one
+//                burst at the start of each second: how long does a
+//                request wait when a thousand arrive together?
 //
 // Every server runs in the same process conditions (NODE_ENV=production,
 // one process, logging off) and is measured in turn, several rounds over,
@@ -18,6 +20,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { parseArgs } from "node:util";
 import { freePort, median, must, readJson, sh, writeJson } from "../agent/harness/lib.ts";
+import { writeTable } from "./report.ts";
 
 const HERE = import.meta.dirname;
 const CACHE = path.join(HERE, ".cache");
@@ -83,7 +86,9 @@ function prepare(label: string): { dir: string; commit?: string } {
         fs.mkdirSync(dir, { recursive: true });
         fs.cpSync(path.join(HERE, "apps"), path.join(dir, "apps"), { recursive: true });
         fs.copyFileSync(path.join(HERE, "tsconfig.json"), path.join(dir, "tsconfig.json"));
-        const manifest = fs.readFileSync(path.join(HERE, "package.json"), "utf-8");
+        // Not named package.json: with its placeholder it is not a manifest
+        // yet, and nothing should mistake this folder for a package.
+        const manifest = fs.readFileSync(path.join(HERE, "servers.package.json"), "utf-8");
         let commit: string | undefined;
         if (label === "local") {
             if (!values.repo) throw new Error("--framework local needs --repo <path to an expressots checkout>.");
@@ -213,7 +218,7 @@ for (let round = 1; round <= rounds; round++) {
         kept.saturated.push(measured.saturated);
         samples.set(target.name, kept);
         console.log(
-            `round ${round}  ${target.name.padEnd(20)} fixed load p99 ${measured.fixed.latency.p99} ms` +
+            `round ${round}  ${target.name.padEnd(20)} burst p99 ${measured.fixed.latency.p99} ms` +
                 `   saturation ${measured.saturated.requestsPerSecond} req/s`,
         );
     }
@@ -271,24 +276,9 @@ const report = {
     },
     results: rows,
 };
-const file = path.join(HERE, "results", `${report.date}-expressots-${values.framework}.json`);
+// Named to the minute, so that a second measurement never replaces a first.
+const stamp = new Date().toISOString().slice(0, 16).replace(":", "");
+const file = path.join(HERE, "results", `${stamp}Z-expressots-${values.framework}.json`);
 writeJson(file, report);
 
-const byThroughput = [...rows].sort((a, b) => b.saturation.requestsPerSecond - a.saturation.requestsPerSecond);
-const table = [
-    "| Server | Version | Kind | Requests per second | p99 at saturation | p50 at fixed load | p99 at fixed load | Errors |",
-    "| --- | --- | --- | --- | --- | --- | --- | --- |",
-    ...byThroughput.map(
-        (row) =>
-            `| ${row.name} | ${row.version} | ${row.kind} | ${row.saturation.requestsPerSecond.toLocaleString("en-US")} | ` +
-            `${row.saturation.latencyP99Ms} ms | ${row.fixedLoad.latencyP50Ms} ms | ${row.fixedLoad.latencyP99Ms} ms | ` +
-            `${row.fixedLoad.errors + row.saturation.errors} |`,
-    ),
-].join("\n");
-const warning = reliable
-    ? ""
-    : "> **Not reliable.** The machine was doing other work during this measurement" +
-      (noisy.length ? `, and the rounds of ${noisy.join(", ")} differ by more than a quarter` : "") +
-      ". Measure again on an idle machine before using these figures.\n\n";
-fs.writeFileSync(file.replace(/\.json$/, ".md"), warning + table + "\n");
-console.log("\n" + warning + table);
+console.log("\n" + writeTable(file));

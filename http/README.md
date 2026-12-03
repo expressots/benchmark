@@ -16,8 +16,8 @@ Five servers answer `GET /hello` with the same JSON, `{"message":"Hello, world"}
 
 Each one is measured in two ways with [autocannon](https://github.com/mcollina/autocannon), over 100 connections:
 
-- **Fixed load:** 1,000 requests a second. The question is how long a request takes when the server is not struggling.
 - **Saturation:** every connection sends its next request as soon as the last one is answered. The question is how many requests a second the server can serve.
+- **Bursts:** 1,000 requests a second. autocannon does not spread them over the second: each connection sends its ten one after another when the second starts, then waits for the next. The question is how long a request waits when a thousand arrive together.
 
 ## Conditions
 
@@ -34,9 +34,9 @@ node http/run.ts --framework 4.3.1
 node http/run.ts --framework local --repo ../expressots   # a build that is not published yet
 ```
 
-Options: `--rounds` (3), `--duration` in seconds per measurement (20), `--connections` (100), `--rate` for the fixed load (1000).
+Options: `--rounds` (3), `--duration` in seconds per measurement (20), `--connections` (100), `--rate`, the requests a second of the bursts (1000).
 
-Results are written to `results/` as JSON, with the machine they were measured on, and as a table.
+Results are written to `results/` as JSON, with the machine they were measured on, and as a table. `node http/report.ts` rebuilds the tables from the JSON files.
 
 ## Reading the result
 
@@ -52,4 +52,4 @@ The [first comparison](https://github.com/expressots/expressots/wiki/Benchmark) 
 TARGET=http://127.0.0.1:3000 k6 run http/k6/script.js
 ```
 
-The fixed-load measurement here asks the same question with autocannon, and the saturation measurement adds the one the 2024 run could not answer.
+That test held the load near 1,000 requests a second, so it could not say how many requests each server can serve. The saturation measurement here answers that.

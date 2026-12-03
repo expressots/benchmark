@@ -1,0 +1,69 @@
+// Tables from the recorded measurements: node http/report.ts
+//
+// Reads results/*.json and writes a table beside each one, so a table can
+// be rebuilt from the figures at any time.
+
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { readJson } from "../agent/harness/lib.ts";
+
+interface Row {
+    name: string;
+    kind: string;
+    version: string;
+    spread: number;
+    fixedLoad: { latencyP50Ms: number; latencyP99Ms: number; errors: number };
+    saturation: { requestsPerSecond: number; latencyP99Ms: number; errors: number };
+}
+
+export interface Report {
+    date: string;
+    expressots: { label: string; version: string; commit?: string };
+    reliable: boolean;
+    loadAverage: { before: number; after: number };
+    method: { rounds: number; durationSeconds: number; connections: number; fixedRatePerSecond: number; tool: string };
+    machine: { cpu: string; cores: number; memoryGb: number; os: string; node: string };
+    results: Row[];
+}
+
+/** The table for one measurement, fastest server first. */
+export function table(report: Report): string {
+    const rows = [...report.results].sort(
+        (a, b) => b.saturation.requestsPerSecond - a.saturation.requestsPerSecond,
+    );
+    const noisy = rows.filter((row) => row.spread > 1.25).map((row) => row.name);
+    const warning = report.reliable
+        ? ""
+        : "> **Not reliable.** The machine was doing other work during this measurement" +
+          (noisy.length ? `, and the rounds of ${noisy.join(", ")} differ by more than a quarter` : "") +
+          ". Measure again on an idle machine before using these figures.\n\n";
+    const burst = report.method.fixedRatePerSecond.toLocaleString("en-US");
+    return (
+        warning +
+        [
+            `| Server | Version | Kind | Requests per second | p99 at saturation | p50 in a burst of ${burst} | p99 in a burst of ${burst} | Errors |`,
+            "| --- | --- | --- | --- | --- | --- | --- | --- |",
+            ...rows.map(
+                (row) =>
+                    `| ${row.name} | ${row.version} | ${row.kind} | ${row.saturation.requestsPerSecond.toLocaleString("en-US")} | ` +
+                    `${row.saturation.latencyP99Ms} ms | ${row.fixedLoad.latencyP50Ms} ms | ${row.fixedLoad.latencyP99Ms} ms | ` +
+                    `${row.fixedLoad.errors + row.saturation.errors} |`,
+            ),
+        ].join("\n") +
+        "\n"
+    );
+}
+
+/** Write the table of a result file beside it and return it. */
+export function writeTable(file: string): string {
+    const text = table(readJson<Report>(file));
+    fs.writeFileSync(file.replace(/\.json$/, ".md"), text);
+    return text;
+}
+
+if (import.meta.filename === process.argv[1]) {
+    const dir = path.join(import.meta.dirname, "results");
+    for (const name of fs.readdirSync(dir).filter((item) => item.endsWith(".json")).sort()) {
+        console.log(`${name}\n\n${writeTable(path.join(dir, name))}`);
+    }
+}

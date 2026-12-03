@@ -1,0 +1,17 @@
+{
+    "name": "expressots-benchmark",
+    "version": "1.0.0",
+    "private": true,
+    "description": "Agent benchmark and HTTP comparison for ExpressoTS",
+    "license": "MIT",
+    "type": "module",
+    "engines": {
+        "node": ">=22.18.0"
+    },
+    "scripts": {
+        "agent": "node agent/harness/run.ts",
+        "agent:report": "node agent/harness/report.ts",
+        "http": "node http/run.ts",
+        "http:report": "node http/report.ts"
+    }
+}
