@@ -40,6 +40,10 @@ Options: `--rounds` (3), `--duration` in seconds per measurement (20), `--connec
 
 Results are written to `results/` as JSON, with the machine they were measured on, and as a table. `node http/report.ts` rebuilds the tables from the JSON files.
 
+## Results
+
+[3 December 2026](results/2026-12-03-request-path.md): ExpressoTS 4.3.1 and two builds of 4.4.0, before and after its request path was made cheaper.
+
 ## Reading the result
 
 - A hello-world route measures the cost of the framework's own request path. An application spends most of its time elsewhere: in its database, its validation, its own code.
