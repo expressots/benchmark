@@ -34,6 +34,8 @@ node http/run.ts --framework 4.3.1
 node http/run.ts --framework local --repo ../expressots   # a build that is not published yet
 ```
 
+With `--framework local` the checkout is built, packed and installed as a published version would be. Its tracked files must have no uncommitted changes, because the result names the commit it measured; each commit is built once and kept.
+
 Options: `--rounds` (3), `--duration` in seconds per measurement (20), `--connections` (100), `--rate`, the requests a second of the bursts (1000).
 
 Results are written to `results/` as JSON, with the machine they were measured on, and as a table. `node http/report.ts` rebuilds the tables from the JSON files.

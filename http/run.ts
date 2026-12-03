@@ -78,9 +78,34 @@ const TARGETS: Target[] = [
     },
 ];
 
+/**
+ * The commit of the checkout a local build is made from.
+ *
+ * A result names the commit it measured, so the checkout has to be at
+ * one: files changed since the commit would be measured under its name.
+ */
+function checkoutCommit(repo: string): string {
+    const changed = sh("git", ["status", "--porcelain", "--untracked-files=no"], { cwd: repo }).stdout.trim();
+    if (changed) {
+        throw new Error(
+            `${repo} has changes that are not committed. A result names the commit it measured: commit or stash them first.`,
+        );
+    }
+    return sh("git", ["rev-parse", "--short", "HEAD"], { cwd: repo }).stdout.trim();
+}
+
 /** Install the servers' dependencies, with the asked version of ExpressoTS, and build them. */
 function prepare(label: string): { dir: string; commit?: string } {
-    const dir = path.join(CACHE, label);
+    // A published version is the same whenever it is installed, and is kept
+    // under its number. A build of a checkout is kept under its commit: a
+    // checkout that has moved on is built and packed again, and is never
+    // measured as the commit that was there before.
+    let commit: string | undefined;
+    if (label === "local") {
+        if (!values.repo) throw new Error("--framework local needs --repo <path to an expressots checkout>.");
+        commit = checkoutCommit(values.repo);
+    }
+    const dir = path.join(CACHE, commit ? `local-${commit}` : label);
     const stamp = path.join(dir, "installed.json");
     if (!fs.existsSync(stamp)) {
         fs.mkdirSync(dir, { recursive: true });
@@ -89,15 +114,16 @@ function prepare(label: string): { dir: string; commit?: string } {
         // Not named package.json: with its placeholder it is not a manifest
         // yet, and nothing should mistake this folder for a package.
         const manifest = fs.readFileSync(path.join(HERE, "servers.package.json"), "utf-8");
-        let commit: string | undefined;
-        if (label === "local") {
-            if (!values.repo) throw new Error("--framework local needs --repo <path to an expressots checkout>.");
+        if (values.repo && commit) {
             fs.writeFileSync(path.join(dir, "package.json"), manifest.replaceAll("__FRAMEWORK__", "*"));
-            console.log(`Packing ExpressoTS from ${values.repo} and installing...`);
+            // Packing takes what is built, and what is built may be from
+            // another commit. Build this one first.
+            console.log(`Building ExpressoTS at ${commit} in ${values.repo}...`);
+            must("pnpm", ["build"], { cwd: values.repo });
+            console.log("Packing it and installing...");
             must("node", [path.join(values.repo, "scripts", "pack-local.mjs"), "--link", dir, "--pm", "npm"], {
                 cwd: values.repo,
             });
-            commit = sh("git", ["rev-parse", "--short", "HEAD"], { cwd: values.repo }).stdout.trim();
         } else {
             fs.writeFileSync(path.join(dir, "package.json"), manifest.replaceAll("__FRAMEWORK__", label));
             console.log(`Installing the servers with ExpressoTS ${label}...`);
@@ -106,7 +132,7 @@ function prepare(label: string): { dir: string; commit?: string } {
         must(path.join(dir, "node_modules", ".bin", "tsc"), ["-p", "tsconfig.json"], { cwd: dir });
         writeJson(stamp, { commit });
     }
-    return { dir, commit: readJson<{ commit?: string }>(stamp).commit };
+    return { dir, commit };
 }
 
 interface Measurement {

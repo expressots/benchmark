@@ -38,6 +38,11 @@ export function table(report: Report): string {
           (noisy.length ? `, and the rounds of ${noisy.join(", ")} differ by more than a quarter` : "") +
           ". Measure again on an idle machine before using these figures.\n\n";
     const burst = report.method.fixedRatePerSecond.toLocaleString("en-US");
+    // A build of a checkout carries the version of the last release in its
+    // manifest. Name the commit beside it, or the row reads as that release.
+    const commit = report.expressots.commit;
+    const version = (row: Row): string =>
+        commit && row.name.startsWith("ExpressoTS") ? `${row.version}, built from ${commit}` : row.version;
     return (
         warning +
         [
@@ -45,7 +50,7 @@ export function table(report: Report): string {
             "| --- | --- | --- | --- | --- | --- | --- | --- |",
             ...rows.map(
                 (row) =>
-                    `| ${row.name} | ${row.version} | ${row.kind} | ${row.saturation.requestsPerSecond.toLocaleString("en-US")} | ` +
+                    `| ${row.name} | ${version(row)} | ${row.kind} | ${row.saturation.requestsPerSecond.toLocaleString("en-US")} | ` +
                     `${row.saturation.latencyP99Ms} ms | ${row.fixedLoad.latencyP50Ms} ms | ${row.fixedLoad.latencyP99Ms} ms | ` +
                     `${row.fixedLoad.errors + row.saturation.errors} |`,
             ),
