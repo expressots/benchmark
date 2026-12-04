@@ -32,7 +32,9 @@ export interface Answer {
 
 /** What a hidden check is given to work with. */
 export interface CheckContext {
-    request(method: string, path: string, body?: unknown): Promise<Answer>;
+    request(method: string, path: string, body?: unknown, headers?: Record<string, string>): Promise<Answer>;
+    /** The environment from the task's task.json that the application was started with. */
+    env: Record<string, string>;
 }
 
 const bin = (workspace: string, name: string): string => path.join(workspace, "node_modules", ".bin", name);
@@ -67,7 +69,7 @@ async function checkInMode(workspace: string, task: Task, mode: "dev" | "build")
     const baseUrl = `http://127.0.0.1:${port}`;
     const child = spawn(command[0], command.slice(1), {
         cwd: workspace,
-        env: { ...process.env, PORT: String(port), NODE_ENV: "development", NO_COLOR: "1" },
+        env: { ...process.env, ...task.env, PORT: String(port), NODE_ENV: "development", NO_COLOR: "1" },
         detached: true,
         stdio: "ignore",
     });
@@ -86,10 +88,11 @@ async function checkInMode(workspace: string, task: Task, mode: "dev" | "build")
             return { mode, pass: false, detail: "The application did not start serving requests." };
         }
         const context: CheckContext = {
-            async request(method, route, body) {
+            env: task.env ?? {},
+            async request(method, route, body, headers = {}) {
                 const response = await fetch(baseUrl + route, {
                     method,
-                    headers: body === undefined ? {} : { "content-type": "application/json" },
+                    headers: body === undefined ? headers : { "content-type": "application/json", ...headers },
                     body: body === undefined ? undefined : JSON.stringify(body),
                     signal: AbortSignal.timeout(10_000),
                 });

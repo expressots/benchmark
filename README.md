@@ -4,7 +4,7 @@ Two measurements of [ExpressoTS](https://github.com/expressots/expressots), each
 
 | Folder | Question it answers | How |
 | --- | --- | --- |
-| [`agent/`](agent/README.md) | Does a release make the framework easier for a coding agent to work with? | An agent is given a broken ExpressoTS project and a one-sentence task. A hidden check decides whether it succeeded. Turns, tokens and time are recorded, for one framework version against another. |
+| [`agent/`](agent/README.md) | Does a release make the framework easier for a coding agent to work with? | An agent is given an ExpressoTS project and a short task: fix a mistake in it, or add a feature to it. A hidden check decides whether it succeeded. Turns, tokens and time are recorded, for one framework version against another. |
 | [`http/`](http/README.md) | How fast does ExpressoTS answer requests, next to the servers it is built on and the framework it is compared with? | The same route served by Fastify, Express, ExpressoTS (both of its APIs) and NestJS, measured with one load generator on one machine. |
 
 Results are in `agent/results/` and `http/results/`. The agent benchmark's runs are summarised on the [wiki](https://github.com/expressots/expressots/wiki/Benchmark).
@@ -24,6 +24,7 @@ node agent/harness/run.ts --framework 4.3.1 --agent reference --dry-run   # ever
 
 # Agent benchmark: measure an agent on two versions, three runs each
 node agent/harness/run.ts --framework 4.3.1,4.4.0 --agent claude --model sonnet --runs 3
+node agent/harness/run.ts --framework 4.3.1,4.4.0 --agent codex --task build --runs 3   # one family only
 node agent/harness/report.ts
 
 # HTTP comparison
@@ -41,7 +42,7 @@ node http/run.ts --framework local --repo ../expressots
 
 - **Not a ranking of frameworks.** The HTTP comparison includes servers that are faster than ExpressoTS, on purpose. A benchmark only the author can win is not evidence.
 - **Not a ranking of agents.** Turns are counted by each agent in its own way. The comparison that holds is one agent on two versions of the framework.
-- **Not large.** The first task family has five tasks. The result files say how many runs stand behind each number.
+- **Not large.** Two task families, eight tasks. The result files say how many runs stand behind each number.
 
 ## Licence
 

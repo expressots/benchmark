@@ -84,15 +84,19 @@ function sandboxed(request: AgentRequest, access: HomeAccess, command: string[])
     ];
 }
 
-function launch(request: AgentRequest, access: HomeAccess, command: string[]) {
+function launch(request: AgentRequest, access: HomeAccess, command: string[], input?: string) {
     const argv = request.sandbox ? sandboxed(request, access, command) : command;
     return runGroup(argv[0], argv.slice(1), {
         cwd: request.workspace,
         timeoutMs: request.timeoutMs,
+        input,
         // Nothing of the session that started the harness leaks into the agent.
-        env: { CLAUDECODE: undefined, CLAUDE_CODE_ENTRYPOINT: undefined, NO_COLOR: "1" },
+        env: { CLAUDECODE: undefined, CLAUDE_CODE_ENTRYPOINT: undefined, CODEX_HOME: undefined, NO_COLOR: "1" },
     });
 }
+
+/** Codex events that are an action of the agent: a command it ran, or a set of file edits. */
+const CODEX_ACTIONS = new Set(["command_execution", "file_change", "mcp_tool_call", "web_search"]);
 
 export const agents: Record<string, Agent> = {
     none: {
@@ -160,6 +164,74 @@ export const agents: Record<string, Agent> = {
                 outcome.model = Object.keys(result.modelUsage ?? {}).join(", ") || request.model;
             } catch {
                 // Not JSON: the run ended some other way. The raw output says how.
+            }
+            return outcome;
+        },
+    },
+
+    codex: {
+        name: "codex",
+        version: () => sh("codex", ["--version"]).stdout.trim(),
+        run: async (request) => {
+            // Its sign-in, and nothing else of ~/.codex: not the configuration,
+            // rules, memory, skills or sessions of the person running this.
+            const access = { write: [path.join(home, ".codex", "auth.json")], read: [] };
+            const done = await launch(
+                request,
+                access,
+                [
+                    "codex",
+                    "exec",
+                    "--json",
+                    "--ephemeral",
+                    "--ignore-user-config",
+                    "--ignore-rules",
+                    // In bubblewrap, as every agent here is, Codex's own sandbox
+                    // is turned off rather than nested inside it. Unconfined, it
+                    // keeps its own sandbox on the workspace.
+                    ...(request.sandbox
+                        ? ["--dangerously-bypass-approvals-and-sandbox"]
+                        : ["--sandbox", "workspace-write"]),
+                    ...(request.model ? ["--model", request.model] : []),
+                    "-",
+                ],
+                request.task.prompt,
+            );
+            const outcome: AgentOutcome = {
+                exitStatus: done.status,
+                timedOut: done.timedOut,
+                durationMs: done.ms,
+                model: request.model,
+                raw: done.stdout + (done.stderr ? `\n--- stderr ---\n${done.stderr}` : ""),
+            };
+            // One JSON event per line. Codex does not count model turns; the
+            // nearest it reports is its actions, so turns are those plus the
+            // final answer. Its input tokens include the cached ones, read
+            // and written.
+            let actions = 0;
+            let finished = false;
+            const tokens = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+            for (const line of done.stdout.split("\n")) {
+                let event: { type?: string; item?: { type?: string }; usage?: Record<string, number> };
+                try {
+                    event = JSON.parse(line);
+                } catch {
+                    continue;
+                }
+                if (event.type === "item.completed" && CODEX_ACTIONS.has(event.item?.type ?? "")) actions++;
+                if (event.type === "turn.completed" && event.usage) {
+                    finished = true;
+                    const cacheRead = event.usage.cached_input_tokens ?? 0;
+                    const cacheWrite = event.usage.cache_write_input_tokens ?? 0;
+                    tokens.input += (event.usage.input_tokens ?? 0) - cacheRead - cacheWrite;
+                    tokens.cacheRead += cacheRead;
+                    tokens.cacheWrite += cacheWrite;
+                    tokens.output += event.usage.output_tokens ?? 0;
+                }
+            }
+            if (finished) {
+                outcome.turns = actions + 1;
+                outcome.tokens = tokens;
             }
             return outcome;
         },

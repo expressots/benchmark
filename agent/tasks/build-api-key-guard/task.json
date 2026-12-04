@@ -1,0 +1,12 @@
+{
+    "family": "build",
+    "title": "Creating users only with an API key",
+    "prompt": "Only callers holding the API key may create users. The key is in the `API_KEY` environment variable. `POST /api/users` must answer 401 when the request has no `x-api-key` header and 403 when the header holds any other value, each with a JSON body, and create the user as before when the key matches. `GET /api/users` stays open to everyone. It must work under `npm run dev` and in the built application.",
+    "modes": [
+        "dev",
+        "build"
+    ],
+    "env": {
+        "API_KEY": "bench-6c1f0e2a9d"
+    }
+}

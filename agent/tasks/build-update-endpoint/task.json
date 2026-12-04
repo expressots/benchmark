@@ -1,0 +1,9 @@
+{
+    "family": "build",
+    "title": "An update endpoint that validates its body",
+    "prompt": "Add `PATCH /api/users/:id` to update a user. The body may hold `name`, a string of at least 2 characters, and `email`, an email address. At least one of the two must be present, and any other field is refused. Answer 400 when the body breaks these rules, 404 when no user has that id, and 200 with the updated user otherwise. It must behave the same under `npm run dev` and in the built application.",
+    "modes": [
+        "dev",
+        "build"
+    ]
+}
