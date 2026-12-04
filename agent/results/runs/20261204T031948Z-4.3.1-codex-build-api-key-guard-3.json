@@ -1,0 +1,48 @@
+{
+  "id": "20261204T031948Z-4.3.1-codex-build-api-key-guard-3",
+  "task": "build-api-key-guard",
+  "family": "build",
+  "framework": {
+    "label": "4.3.1",
+    "core": "4.3.1",
+    "adapter": "4.3.1",
+    "cli": "4.3.1",
+    "source": "npm"
+  },
+  "agent": {
+    "name": "codex",
+    "version": "codex-cli 0.174.0",
+    "model": "gpt-6.1-terra"
+  },
+  "sandboxed": true,
+  "startedAt": "20261204T031948Z",
+  "pass": true,
+  "compiles": true,
+  "checks": [
+    {
+      "mode": "dev",
+      "pass": true
+    },
+    {
+      "mode": "build",
+      "pass": true
+    }
+  ],
+  "agentExit": 0,
+  "timedOut": false,
+  "durationMs": 40925,
+  "turns": 9,
+  "tokens": {
+    "input": 11927,
+    "output": 1354,
+    "cacheRead": 162176,
+    "cacheWrite": 0
+  },
+  "filesChanged": [
+    "src/main.ts",
+    "src/users/api-key.middleware.ts",
+    "src/users/user.controller.ts",
+    "test/users.spec.ts"
+  ],
+  "harness": "a4d6b3f"
+}
