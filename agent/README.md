@@ -15,7 +15,7 @@ A task is a folder in [`tasks/`](tasks):
 
 | File | Purpose |
 | --- | --- |
-| `task.json` | The prompt, and how the finished project is started for the check |
+| `task.json` | The prompt, how the finished project is started for the check, and the environment it is started with (`env`, optional) |
 | `start/` | Files that put the mistake into the starting project |
 | `hidden/check.mjs` | The check. It is never copied into the workspace |
 | `solution/` | The known fix, used only to prove that the task can be passed |
@@ -29,6 +29,14 @@ The first family is **recover**: the project has one mistake an agent commonly m
 | `recover-body-not-parsed` | No body parser is registered | POST answers 500 |
 | `recover-validation-skipped` | The body's rules are not applied in development | Invalid bodies are accepted |
 | `recover-controller-not-served` | A controller is in no module | Its route answers 404 |
+
+The second family is **build**: the project is the starting project as it is, and the prompt asks for something new, the way a person would ask for a feature. The check tests every rule the prompt states, so a partial answer fails.
+
+| Task | What is asked | What it takes |
+| --- | --- | --- |
+| `build-update-endpoint` | `PATCH /api/users/:id` with a validated body | Validation that runs the same way under `tsx` and `tsc`, rules a single decorator does not express (at least one field, no other field), 400 and 404 answers. The framework answers a PATCH with 204 by default, which drops the returned user, so the 200 has to be declared |
+| `build-audit-log` | An audit log of user creations, served at `GET /api/audit` | A new provider injected into an existing service and into a new controller, in the scope that keeps its entries, with the controller served |
+| `build-api-key-guard` | Creating users only with the key in `API_KEY` | Reading configuration, 401 and 403 answers with JSON bodies, and the other route left open. The key is set in `task.json`, so the agent knows its name and not its value |
 
 Each check starts the application the way the task says matters: `dev` runs the TypeScript with `tsx`, as `expressots dev` does, and `build` compiles with `tsc` and runs the output. The two differ, because only `tsc` records the types that decorators read, and two of the mistakes show in one and not the other.
 
@@ -54,6 +62,9 @@ The command exits with status 0 when that holds.
 | `none` | Nothing. For checking tasks |
 | `reference` | The task's known fix. For checking tasks |
 | `claude` | Claude Code, non-interactive (`claude -p`), with `--model` if given |
+| `codex` | Codex CLI, non-interactive (`codex exec`), with `--model` if given |
+
+Codex is started without the configuration and rules of the person running it, so without `--model` it uses its own default model and reasoning effort, not theirs. It does not count model turns: its turns are its actions (each command it ran and each set of file edits) plus the final answer. Its tokens are counted as for Claude, and it reports no cost.
 
 An agent is added in [`harness/agents.ts`](harness/agents.ts): a command to start it in the workspace, and a reading of its output for turns and tokens.
 
@@ -78,7 +89,7 @@ What the agent printed is kept in `.cache/transcripts/` on the machine that ran 
 
 ## Limits
 
-- **Five tasks, one family.** Scaffolding, validation and upgrade tasks are planned and not written.
+- **Eight tasks, two families.** Upgrade tasks, and the same tasks on other frameworks, are planned and not written.
 - **Small samples.** Each summary says how many runs it rests on. Three runs show a direction, not a measurement to two digits.
 - **One starting project.** It is small. A mistake is easier to find in it than in a real codebase.
 - **The guidance file differs by version, on purpose.** What `expressots new` writes into `AGENTS.md` is part of a release. The benchmark measures the release as a person would get it, not the library alone.

@@ -18,6 +18,12 @@ export interface Task {
      * differ: only tsc records the types decorators read.
      */
     modes: Array<"dev" | "build">;
+    /**
+     * Environment the application is started with for the check, such as a
+     * secret the prompt says to read. The agent is told the name, never the
+     * value.
+     */
+    env?: Record<string, string>;
     dir: string;
 }
 
