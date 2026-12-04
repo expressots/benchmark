@@ -206,7 +206,8 @@ export const agents: Record<string, Agent> = {
             };
             // One JSON event per line. Codex does not count model turns; the
             // nearest it reports is its actions, so turns are those plus the
-            // final answer. Its input tokens include the cached ones.
+            // final answer. Its input tokens include the cached ones, read
+            // and written.
             let actions = 0;
             let finished = false;
             const tokens = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
@@ -220,9 +221,11 @@ export const agents: Record<string, Agent> = {
                 if (event.type === "item.completed" && CODEX_ACTIONS.has(event.item?.type ?? "")) actions++;
                 if (event.type === "turn.completed" && event.usage) {
                     finished = true;
-                    const cached = event.usage.cached_input_tokens ?? 0;
-                    tokens.input += (event.usage.input_tokens ?? 0) - cached;
-                    tokens.cacheRead += cached;
+                    const cacheRead = event.usage.cached_input_tokens ?? 0;
+                    const cacheWrite = event.usage.cache_write_input_tokens ?? 0;
+                    tokens.input += (event.usage.input_tokens ?? 0) - cacheRead - cacheWrite;
+                    tokens.cacheRead += cacheRead;
+                    tokens.cacheWrite += cacheWrite;
                     tokens.output += event.usage.output_tokens ?? 0;
                 }
             }
