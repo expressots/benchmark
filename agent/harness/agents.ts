@@ -33,6 +33,8 @@ export interface AgentRequest {
     sandbox: boolean;
     /** Paths outside the workspace the project refers to, such as packed tarballs. */
     readable: string[];
+    /** The folder of the task's known fix for this framework. */
+    solution: string;
 }
 
 export interface Agent {
@@ -108,8 +110,9 @@ export const agents: Record<string, Agent> = {
     reference: {
         name: "reference",
         version: () => "-",
-        run: async ({ workspace, task }) => {
-            overlay(path.join(task.dir, "solution"), workspace);
+        run: async (request) => {
+            const { workspace, task } = request;
+            overlay(path.join(task.dir, request.solution), workspace);
             return untimed();
         },
     },

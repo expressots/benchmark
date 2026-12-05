@@ -1,0 +1,46 @@
+{
+  "id": "20261205T064146Z-v5-functional-codex-build-api-key-guard-1",
+  "task": "build-api-key-guard",
+  "family": "build",
+  "framework": {
+    "label": "v5-functional",
+    "prototype": "v5-functional",
+    "micro": "4.5.0",
+    "source": "prototype",
+    "commit": "dabe458"
+  },
+  "agent": {
+    "name": "codex",
+    "version": "codex-cli 0.174.0",
+    "model": "gpt-6.1-terra"
+  },
+  "sandboxed": true,
+  "startedAt": "20261205T064146Z",
+  "pass": true,
+  "compiles": true,
+  "checks": [
+    {
+      "mode": "dev",
+      "pass": true
+    },
+    {
+      "mode": "build",
+      "pass": true
+    }
+  ],
+  "agentExit": 0,
+  "timedOut": false,
+  "durationMs": 39161,
+  "turns": 8,
+  "tokens": {
+    "input": 5445,
+    "output": 1464,
+    "cacheRead": 93952,
+    "cacheWrite": 0
+  },
+  "filesChanged": [
+    "src/users/user.routes.ts",
+    "test/users.spec.ts"
+  ],
+  "harness": "d151170"
+}

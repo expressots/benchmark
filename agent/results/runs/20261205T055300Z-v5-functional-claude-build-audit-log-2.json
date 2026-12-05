@@ -1,0 +1,51 @@
+{
+  "id": "20261205T055300Z-v5-functional-claude-build-audit-log-2",
+  "task": "build-audit-log",
+  "family": "build",
+  "framework": {
+    "label": "v5-functional",
+    "prototype": "v5-functional",
+    "micro": "4.5.0",
+    "source": "prototype",
+    "commit": "dabe458"
+  },
+  "agent": {
+    "name": "claude",
+    "version": "2.1.337 (Claude Code)",
+    "model": "claude-sonnet-5-5"
+  },
+  "sandboxed": true,
+  "startedAt": "20261205T055300Z",
+  "pass": true,
+  "compiles": true,
+  "checks": [
+    {
+      "mode": "dev",
+      "pass": true
+    },
+    {
+      "mode": "build",
+      "pass": true
+    }
+  ],
+  "agentExit": 0,
+  "timedOut": false,
+  "durationMs": 32623,
+  "turns": 3,
+  "tokens": {
+    "input": 6,
+    "output": 2028,
+    "cacheRead": 59203,
+    "cacheWrite": 12206
+  },
+  "costUsd": 0.0696408,
+  "filesChanged": [
+    "src/app.ts",
+    "src/audit/audit.routes.ts",
+    "src/audit/audit.service.ts",
+    "src/deps.ts",
+    "src/users/user.routes.ts",
+    "test/audit.spec.ts"
+  ],
+  "harness": "d151170"
+}

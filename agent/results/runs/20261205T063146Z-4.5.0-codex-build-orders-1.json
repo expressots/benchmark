@@ -1,0 +1,49 @@
+{
+  "id": "20261205T063146Z-4.5.0-codex-build-orders-1",
+  "task": "build-orders",
+  "family": "build",
+  "framework": {
+    "label": "4.5.0",
+    "core": "4.5.0",
+    "adapter": "4.5.0",
+    "cli": "4.5.0",
+    "source": "npm"
+  },
+  "agent": {
+    "name": "codex",
+    "version": "codex-cli 0.174.0",
+    "model": "gpt-6.1-terra"
+  },
+  "sandboxed": true,
+  "startedAt": "20261205T063146Z",
+  "pass": true,
+  "compiles": true,
+  "checks": [
+    {
+      "mode": "dev",
+      "pass": true
+    },
+    {
+      "mode": "build",
+      "pass": true
+    }
+  ],
+  "agentExit": 0,
+  "timedOut": false,
+  "durationMs": 100757,
+  "turns": 14,
+  "tokens": {
+    "input": 25807,
+    "output": 3790,
+    "cacheRead": 448128,
+    "cacheWrite": 0
+  },
+  "filesChanged": [
+    "src/app.module.ts",
+    "src/app.ts",
+    "src/orders/order.controller.ts",
+    "src/orders/order.service.ts",
+    "test/orders.spec.ts"
+  ],
+  "harness": "d151170"
+}

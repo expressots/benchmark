@@ -17,5 +17,31 @@
     "4.4.0-local": {
         "source": "local",
         "guidance": "AGENTS.4.4.md"
+    },
+    "4.5.0": {
+        "source": "npm",
+        "version": "4.5.0",
+        "guidance": "AGENTS.4.4.md"
+    },
+    "v5-functional": {
+        "source": "prototype",
+        "prototype": "v5-functional",
+        "base": "base-v5-functional",
+        "solution": "solution.v5-functional",
+        "guidance": "AGENTS.v5-functional.md"
+    },
+    "v5-decorators": {
+        "source": "prototype",
+        "prototype": "v5-decorators",
+        "base": "base-v5-decorators",
+        "solution": "solution.v5-decorators",
+        "guidance": "AGENTS.v5-decorators.md"
+    },
+    "v5-decorators-standard": {
+        "source": "prototype",
+        "prototype": "v5-decorators-standard",
+        "base": "base-v5-decorators-standard",
+        "solution": "solution.v5-decorators-standard",
+        "guidance": "AGENTS.v5-decorators-standard.md"
     }
 }

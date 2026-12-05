@@ -1,0 +1,52 @@
+{
+  "id": "20261205T052809Z-4.5.0-claude-build-orders-2",
+  "task": "build-orders",
+  "family": "build",
+  "framework": {
+    "label": "4.5.0",
+    "core": "4.5.0",
+    "adapter": "4.5.0",
+    "cli": "4.5.0",
+    "source": "npm"
+  },
+  "agent": {
+    "name": "claude",
+    "version": "2.1.337 (Claude Code)",
+    "model": "claude-sonnet-5-5"
+  },
+  "sandboxed": true,
+  "startedAt": "20261205T052809Z",
+  "pass": true,
+  "compiles": true,
+  "checks": [
+    {
+      "mode": "dev",
+      "pass": true
+    },
+    {
+      "mode": "build",
+      "pass": true
+    }
+  ],
+  "agentExit": 0,
+  "timedOut": false,
+  "durationMs": 52373,
+  "turns": 10,
+  "tokens": {
+    "input": 18,
+    "output": 6066,
+    "cacheRead": 270137,
+    "cacheWrite": 35857
+  },
+  "costUsd": 0.19174770000000002,
+  "filesChanged": [
+    "src/app.module.ts",
+    "src/app.ts",
+    "src/orders/order.controller.ts",
+    "src/orders/order.schema.ts",
+    "src/orders/order.service.ts",
+    "src/users/user.service.ts",
+    "test/orders.spec.ts"
+  ],
+  "harness": "d151170"
+}

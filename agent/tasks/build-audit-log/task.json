@@ -1,7 +1,7 @@
 {
     "family": "build",
-    "title": "A provider wired into a service and a new controller",
-    "prompt": "Record an audit entry each time a user is created: `{ \"action\": \"user.created\", \"userId\": <the new user's id> }`. Keep the entries in memory, in a new injectable `AuditLog` class, for as long as the process runs. Serve them, oldest first, from `GET /api/audit` as `{ \"entries\": [...] }`. It must work under `npm run dev` and in the built application.",
+    "title": "A service wired into an existing one and a new route",
+    "prompt": "Record an audit entry each time a user is created: `{ \"action\": \"user.created\", \"userId\": <the new user's id> }`. Keep the entries in memory, in a new `AuditLog` service, for as long as the process runs. Serve them, oldest first, from `GET /api/audit` as `{ \"entries\": [...] }`. It must work under `npm run dev` and in the built application.",
     "modes": [
         "dev",
         "build"

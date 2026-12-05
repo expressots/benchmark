@@ -5,10 +5,20 @@ import * as path from "node:path";
 import { CACHE, ROOT, must, readJson, sh, writeJson } from "./lib.ts";
 
 export interface FrameworkEntry {
-    /** `npm`: a published version. `local`: packed from a checkout of the monorepo. */
-    source: "npm" | "local";
+    /**
+     * `npm`: a published version. `local`: packed from a checkout of the
+     * monorepo. `prototype`: a design prototype in `prototypes/`, built and
+     * packed from there.
+     */
+    source: "npm" | "local" | "prototype";
     version?: string;
-    /** The AGENTS.md that `expressots new` ships with this version. */
+    /** For a prototype: its folder under `prototypes/`. */
+    prototype?: string;
+    /** The starting project, a folder of `agent/`. Defaults to `base`. */
+    base?: string;
+    /** The folder of each task's known fix for this framework. Defaults to `solution`. */
+    solution?: string;
+    /** The AGENTS.md the project ships with. */
     guidance: string;
 }
 
@@ -16,11 +26,15 @@ export interface Framework {
     label: string;
     /** Folder holding `package.json`, the lockfile and `node_modules`. */
     dir: string;
+    /** The starting project copied into every workspace. */
+    base: string;
+    /** The folder of each task's known fix for this framework. */
+    solution: string;
     guidanceFile: string;
     /** Paths outside the install that its manifest refers to: packed tarballs. */
     readable: string[];
     /** What is installed, as the run records it. */
-    resolved: { core: string; adapter: string; cli: string; source: string; commit?: string };
+    resolved: Record<string, string | undefined> & { source: string };
 }
 
 const FRAMEWORK_PACKAGES = [
@@ -32,6 +46,16 @@ const FRAMEWORK_PACKAGES = [
 
 function installedVersion(dir: string, name: string): string {
     return readJson<{ version: string }>(path.join(dir, "node_modules", name, "package.json")).version;
+}
+
+/** Build a prototype and pack it. Returns the tarball. */
+function packPrototype(name: string, into: string): string {
+    const dir = path.join(ROOT, "prototypes", name);
+    must("npm", ["install", "--no-audit", "--no-fund"], { cwd: dir });
+    must("npm", ["run", "build"], { cwd: dir });
+    fs.mkdirSync(into, { recursive: true });
+    const packed = must("npm", ["pack", "--pack-destination", into], { cwd: dir }).stdout.trim().split("\n").pop()!;
+    return path.join(into, packed);
 }
 
 /**
@@ -50,16 +74,24 @@ export function prepareFramework(label: string, repo?: string): Framework {
     const dir = path.join(CACHE, "frameworks", label);
     const stamp = path.join(dir, "installed.json");
     const guidanceFile = path.join(ROOT, "frameworks", entry.guidance);
+    const base = path.join(ROOT, entry.base ?? "base");
+    const packs = path.join(CACHE, "packs", label);
 
     if (!fs.existsSync(stamp)) {
         fs.mkdirSync(dir, { recursive: true });
-        const manifest = fs.readFileSync(path.join(ROOT, "base", "package.json"), "utf-8");
+        const manifest = fs.readFileSync(path.join(base, "package.json"), "utf-8");
         let commit: string | undefined;
 
         if (entry.source === "npm") {
             fs.writeFileSync(path.join(dir, "package.json"), manifest.replaceAll("__FRAMEWORK__", entry.version!));
             console.log(`Installing ExpressoTS ${entry.version} from npm...`);
             must("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund"], { cwd: dir });
+        } else if (entry.source === "prototype") {
+            console.log(`Building and installing the ${entry.prototype} prototype...`);
+            const tarball = packPrototype(entry.prototype!, packs);
+            fs.writeFileSync(path.join(dir, "package.json"), manifest.replaceAll("__PROTOTYPE__", `file:${tarball}`));
+            must("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund"], { cwd: dir });
+            commit = sh("git", ["rev-parse", "--short", "HEAD"], { cwd: ROOT }).stdout.trim();
         } else {
             if (!repo) {
                 throw new Error(`Framework "${label}" is packed from a checkout: pass --repo <path to expressots>.`);
@@ -73,20 +105,48 @@ export function prepareFramework(label: string, repo?: string): Framework {
             commit = sh("git", ["rev-parse", "--short", "HEAD"], { cwd: repo }).stdout.trim();
         }
 
-        for (const name of FRAMEWORK_PACKAGES) {
-            if (!fs.existsSync(path.join(dir, "node_modules", name))) {
-                throw new Error(`${name} is missing after the install of "${label}".`);
+        if (entry.source === "prototype") {
+            const name = `expressots-${entry.prototype}`;
+            for (const required of [name, "@expressots/micro"]) {
+                if (!fs.existsSync(path.join(dir, "node_modules", required))) {
+                    throw new Error(`${required} is missing after the install of "${label}".`);
+                }
             }
+            writeJson(stamp, {
+                prototype: entry.prototype,
+                micro: installedVersion(dir, "@expressots/micro"),
+                source: entry.source,
+                commit,
+            });
+        } else {
+            for (const name of FRAMEWORK_PACKAGES) {
+                if (!fs.existsSync(path.join(dir, "node_modules", name))) {
+                    throw new Error(`${name} is missing after the install of "${label}".`);
+                }
+            }
+            writeJson(stamp, {
+                core: installedVersion(dir, "@expressots/core"),
+                adapter: installedVersion(dir, "@expressots/adapter-express"),
+                cli: installedVersion(dir, "@expressots/cli"),
+                source: entry.source,
+                commit,
+            });
         }
-        writeJson(stamp, {
-            core: installedVersion(dir, "@expressots/core"),
-            adapter: installedVersion(dir, "@expressots/adapter-express"),
-            cli: installedVersion(dir, "@expressots/cli"),
-            source: entry.source,
-            commit,
-        });
     }
 
-    const readable = entry.source === "local" && repo ? [path.join(repo, ".local-packs")] : [];
-    return { label, dir, guidanceFile, readable, resolved: readJson(stamp) };
+    const readable =
+        entry.source === "local" && repo
+            ? [path.join(repo, ".local-packs")]
+            : entry.source === "prototype"
+              ? [packs]
+              : [];
+    return {
+        label,
+        dir,
+        base,
+        solution: entry.solution ?? "solution",
+        guidanceFile,
+        readable,
+        resolved: readJson(stamp),
+    };
 }

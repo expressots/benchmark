@@ -1,0 +1,49 @@
+{
+  "id": "20261205T055133Z-v5-functional-claude-build-api-key-guard-2",
+  "task": "build-api-key-guard",
+  "family": "build",
+  "framework": {
+    "label": "v5-functional",
+    "prototype": "v5-functional",
+    "micro": "4.5.0",
+    "source": "prototype",
+    "commit": "dabe458"
+  },
+  "agent": {
+    "name": "claude",
+    "version": "2.1.337 (Claude Code)",
+    "model": "claude-sonnet-5-5"
+  },
+  "sandboxed": true,
+  "startedAt": "20261205T055133Z",
+  "pass": true,
+  "compiles": true,
+  "checks": [
+    {
+      "mode": "dev",
+      "pass": true
+    },
+    {
+      "mode": "build",
+      "pass": true
+    }
+  ],
+  "agentExit": 0,
+  "timedOut": false,
+  "durationMs": 27026,
+  "turns": 5,
+  "tokens": {
+    "input": 10,
+    "output": 3153,
+    "cacheRead": 109687,
+    "cacheWrite": 16992
+  },
+  "costUsd": 0.0979257,
+  "filesChanged": [
+    "src/auth/api-key.ts",
+    "src/deps.ts",
+    "src/users/user.routes.ts",
+    "test/users.spec.ts"
+  ],
+  "harness": "d151170"
+}

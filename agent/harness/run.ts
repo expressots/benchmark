@@ -64,6 +64,13 @@ let failures = 0;
 
 for (const framework of frameworks) {
     for (const task of tasks) {
+        // A task is written for a framework's style when it has a known fix
+        // for it. The recovery tasks plant v4 mistakes, so they have none for
+        // a prototype.
+        if (!fs.existsSync(path.join(task.dir, framework.solution))) {
+            console.log(`SKIP  ${framework.label}  ${task.id}  (no ${framework.solution}/ for this framework)`);
+            continue;
+        }
         for (let n = 1; n <= runs; n++) {
             const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\..*/, "Z");
             const runId = `${stamp}-${framework.label}-${agent.name}-${task.id}-${n}`;
@@ -76,6 +83,7 @@ for (const framework of frameworks) {
                 timeoutMs: Number(values.timeout) * 1000,
                 sandbox,
                 readable: framework.readable,
+                solution: framework.solution,
             });
             const changed = changedFiles(workspace);
             const result = await score(workspace, task);
@@ -128,6 +136,12 @@ for (const framework of frameworks) {
 
 // `none` is expected to fail every task and `reference` to pass every
 // task. The exit status says whether that held.
-const attempts = frameworks.length * tasks.length * runs;
+const attempts =
+    runs *
+    frameworks.reduce(
+        (total, framework) =>
+            total + tasks.filter((task) => fs.existsSync(path.join(task.dir, framework.solution))).length,
+        0,
+    );
 if (agent.name === "none") process.exit(failures === attempts ? 0 : 1);
 if (agent.name === "reference") process.exit(failures === 0 ? 0 : 1);

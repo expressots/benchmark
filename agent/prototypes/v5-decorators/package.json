@@ -1,0 +1,13 @@
+{
+  "name": "expressots-v5-decorators",
+  "version": "0.0.0-prototype",
+  "private": true,
+  "description": "A prototype of a decorators-first ExpressoTS v5, for decision D1. Not a framework release.",
+  "license": "MIT",
+  "main": "lib/index.js",
+  "types": "lib/index.d.ts",
+  "files": ["lib"],
+  "scripts": { "build": "tsc -p tsconfig.json" },
+  "dependencies": { "@expressots/micro": "4.5.0" },
+  "devDependencies": { "typescript": "5.9.3" }
+}
