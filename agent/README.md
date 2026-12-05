@@ -56,7 +56,7 @@ The command exits with status 0 when that holds.
 
 [`frameworks/frameworks.json`](frameworks/frameworks.json) names the versions that can be measured. A published version is installed from npm. A version that is not published yet is packed from a built checkout of the monorepo, with `--repo`; its runs record the commit they were built from.
 
-A framework can also be a design **prototype** from [`prototypes/`](prototypes), built and packed from there: the two v5 prototypes compared for decision D1 are. Such an entry names its own starting project (`base`, a folder of `agent/`) and the folder of each task's known fix for it (`solution`, for example `solution.v5-functional`). A task with no such folder is skipped for that framework, so the recovery tasks, which plant v4 mistakes, run on v4 only.
+A framework can also be a design **prototype** from [`prototypes/`](prototypes), built and packed from there: the three v5 prototypes compared for decision D1 are. Such an entry names its own starting project (`base`, a folder of `agent/`) and the folder of each task's known fix for it (`solution`, for example `solution.v5-functional`). A task with no such folder is skipped for that framework, so the recovery tasks, which plant v4 mistakes, run on v4 only.
 
 ## Agents
 

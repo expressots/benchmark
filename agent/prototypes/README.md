@@ -1,21 +1,22 @@
 # v5 prototypes
 
-Two prototypes of the ExpressoTS v5 API, built to decide between them with measurements instead of opinions (decision D1 in the [roadmap](https://github.com/expressots/expressots/wiki/Roadmap#decisions)). They are not framework releases: each is the smallest API that lets an agent build the benchmark's tasks, about 200 lines on the `@expressots/micro` runtime.
+Three prototypes of the ExpressoTS v5 API, built to decide between them with measurements instead of opinions (decision D1 in the [roadmap](https://github.com/expressots/expressots/wiki/Roadmap#decisions)). They are not framework releases: each is the smallest API that lets an agent build the benchmark's tasks, 160 to 300 lines on the `@expressots/micro` runtime.
 
 | Prototype | Style |
 | --- | --- |
-| [`v5-decorators`](v5-decorators/src/index.ts) | Decorator-first, done the way a v5 would have to be: `@Controller`, `@Get/@Post/...` with schemas in the route options, `@Body/@Param/@Query/@Header`, `@Injectable`, `@Module`, and `@Inject(Type)` on every constructor parameter. Nothing relies on emitted type metadata, controllers and providers are created once, and a wiring mistake stops the start with a message naming the class |
+| [`v5-decorators`](v5-decorators/src/index.ts) | Decorator-first on TypeScript's legacy decorators (`experimentalDecorators`), the closest to v4: `@Controller`, `@Get/@Post/...` with schemas in the route options, `@Body/@Param/@Query/@Header` on parameters, `@Injectable`, `@Module`, and `@Inject(Type)` on every constructor parameter |
+| [`v5-decorators-standard`](v5-decorators-standard/src/index.ts) | Decorator-first on standard (TC39) decorators, with no compiler flag. The standard has no parameter decorators, so a route method receives one object, `{ body, params, query, request }`, and the route decorator checks its type against the route's schemas. Dependencies come from `inject(Type)` in a field |
 | [`v5-functional`](v5-functional/src/index.ts) | Functional-first: a route is a value made with `route.get/post/...(path, { schemas, handler })`, the handler's argument types come from the schemas, and the application is a value of routes and dependencies |
 
-Both validate with any [Standard Schema](https://standardschema.dev) library (zod in the tasks), answer errors with the framework's problem documents and codes, and are served by `@expressots/micro/node`. So the only difference an agent meets is the API.
+The two decorator prototypes rely on no emitted type metadata, create controllers and providers once, and stop the start on a wiring mistake with a message naming the class. All three validate with any [Standard Schema](https://standardschema.dev) library (zod in the tasks), answer errors with the framework's problem documents and codes, and are served by `@expressots/micro/node`. So the only difference an agent meets is the API.
 
-The benchmark installs each as a framework (`v5-decorators`, `v5-functional` in [`frameworks.json`](../frameworks/frameworks.json)), with its own starting project ([`base-v5-decorators`](../base-v5-decorators), [`base-v5-functional`](../base-v5-functional)) and its own `AGENTS.md`, and runs the same build tasks and the same hidden checks against them and against ExpressoTS 4.5.0.
+The benchmark installs each as a framework (its folder name, in [`frameworks.json`](../frameworks/frameworks.json)), with its own starting project (`agent/base-<name>`) and its own `AGENTS.md`, and runs the same build tasks and the same hidden checks against them and against ExpressoTS 4.5.0.
 
-## The same feature in three styles
+## The same feature in four styles
 
 The `build-orders` task: `POST /api/orders` with a validated body and a 422 for an unknown user, `GET /api/orders/:id`, and `GET /api/orders?userId=`. These are the tasks' reference solutions, trimmed to the routes.
 
-**v4 today** ([full solution](../tasks/build-orders/solution)). Written with manual validation so it holds on every 4.x version; on 4.5 `@validatedBody(schema)` can replace it.
+**v4 today** ([full solution](../tasks/build-orders/solution)). Written with manual validation so it holds on every 4.x version; from 4.4.0, `@validatedBody(schema)` with a zod schema can replace it.
 
 ```ts
 @controller("/orders")
@@ -46,7 +47,7 @@ export class OrderController {
 // app.module.ts: CreateModule([UserController, OrderController])
 ```
 
-**v5 decorator-first** ([full solution](../tasks/build-orders/solution.v5-decorators)):
+**v5 decorators, legacy** ([full solution](../tasks/build-orders/solution.v5-decorators)):
 
 ```ts
 @Controller("/orders")
@@ -77,7 +78,36 @@ export class OrderController {
 // app.module.ts: @Module({ controllers: [UserController, OrderController], providers: [UserService, OrderService] })
 ```
 
-**v5 functional-first** ([full solution](../tasks/build-orders/solution.v5-functional)):
+**v5 decorators, standard** ([full solution](../tasks/build-orders/solution.v5-decorators-standard)):
+
+```ts
+@Controller("/orders")
+export class OrderController {
+    private readonly orders = inject(OrderService);
+    private readonly users = inject(UserService);
+
+    @Post("/", { body: CreateOrder, status: 201 })
+    create({ body }: { body: z.infer<typeof CreateOrder> }): Order {
+        if (!this.users.find(body.userId)) throw new HttpError(422, `No user has id ${body.userId}`);
+        return this.orders.create(body.userId, body.items);
+    }
+
+    @Get("/", { query: OrderQuery })
+    list({ query }: { query: z.infer<typeof OrderQuery> }): Order[] {
+        return this.orders.list(query.userId);
+    }
+
+    @Get("/:id", { params: OrderParams })
+    get({ params }: { params: z.infer<typeof OrderParams> }): Order {
+        const order = this.orders.find(params.id);
+        if (!order) throw new HttpError(404, `No order has id ${params.id}`);
+        return order;
+    }
+}
+// app.module.ts: @Module({ controllers: [UserController, OrderController], providers: [UserService, OrderService] })
+```
+
+**v5 functional** ([full solution](../tasks/build-orders/solution.v5-functional)):
 
 ```ts
 export const createOrder = route.post("/orders", {
@@ -106,7 +136,7 @@ export const getOrder = route.get("/orders/:id", {
 // app.ts:  routes: [listUsers, createUser, createOrder, listOrders, getOrder]
 ```
 
-The schemas are the same in both v5 styles:
+The schemas are the same in the three v5 styles:
 
 ```ts
 const CreateOrder = z.object({
@@ -117,10 +147,24 @@ const OrderParams = z.object({ id: z.coerce.number().int() });
 const OrderQuery = z.object({ userId: z.coerce.number().int().optional() });
 ```
 
-## What differs, in the code above
+## What the compiler catches
 
-- **Where a type comes from.** In the decorator style the schema is in the route options and the parameter's type is written again (`z.infer<typeof CreateOrder>`, `userId: number | undefined`). TypeScript does not connect the two: a wrong annotation compiles, and the runtime value follows the schema. In the functional style `body`, `params` and `query` have the schemas' types, and there is nothing to keep in sync.
-- **Wiring.** The decorator style lists a controller and its services in a module, and every constructor parameter carries `@Inject`; a mistake stops the start. The functional style lists routes in `routes` and services in `deps`; a missing dependency is a type error.
-- **Familiarity.** The decorator style is close to NestJS, which models have seen often; the functional style is close to Hono, Fastify and Elysia.
+Three mistakes, each a way for unvalidated input to reach code that trusts its type. Checked with `tsc --strict` against each prototype:
+
+| Mistake | v5 decorators, legacy | v5 decorators, standard | v5 functional |
+| --- | --- | --- | --- |
+| A body typed in the handler, but the route has no `body` schema | compiles | does not compile | does not compile: `body` is `unknown` |
+| A handler type that disagrees with the route's schema | compiles | does not compile | does not compile; unannotated, the type comes from the schema |
+| A path parameter typed as a number, with no `params` schema | compiles; the value is a string | does not compile | does not compile |
+
+In the legacy style the parameter's type is an annotation that nothing checks against the schema. A standard method decorator is checked against the method it decorates, so the route decorator can require the handler to accept what the schemas produce. The standard style's message reads "Unable to resolve signature of method decorator", followed by the two types that disagree.
+
+Running the source: Node runs TypeScript by removing its types, and decorators are not types, so neither decorator style runs without a compiler or a loader such as tsx. The functional style does.
+
+## What differs otherwise
+
+- **Wiring.** Both decorator styles list a controller and its services in a module. The legacy style needs `@Inject(Type)` on every constructor parameter; the standard style asks in fields, `inject(Type)`, as Angular does. Either way a mistake stops the start. The functional style lists routes in `routes` and services in `deps`; a missing dependency is a type error.
+- **Familiarity.** The legacy decorator style is close to NestJS and to ExpressoTS v4; the standard decorator style is close to Angular's `inject()`; the functional style is close to Hono, Fastify and Elysia.
+- **Speed.** None. [`speed/run.ts`](speed/run.ts) measures the three on three routes next to `@expressots/micro` with the validation written by hand: a plain route, a path parameter converted by a schema, and a validated JSON body. All three were within 3% of it on every route ([5 December 2026](speed/results/2026-12-05T0132Z.json): about 16,000 requests a second on the first two, 10,400 to 10,700 with the body, p99 9 to 14 ms; three rounds of 10 seconds, 100 connections). Each style does its work once at start, so a request costs the same.
 
 Which of these differences matters to an agent is what the benchmark measures.
