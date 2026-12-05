@@ -1,0 +1,49 @@
+{
+  "id": "20261205T055613Z-v5-functional-claude-build-update-endpoint-1",
+  "task": "build-update-endpoint",
+  "family": "build",
+  "framework": {
+    "label": "v5-functional",
+    "prototype": "v5-functional",
+    "micro": "4.5.0",
+    "source": "prototype",
+    "commit": "dabe458"
+  },
+  "agent": {
+    "name": "claude",
+    "version": "2.1.337 (Claude Code)",
+    "model": "claude-sonnet-5-5"
+  },
+  "sandboxed": true,
+  "startedAt": "20261205T055613Z",
+  "pass": true,
+  "compiles": true,
+  "checks": [
+    {
+      "mode": "dev",
+      "pass": true
+    },
+    {
+      "mode": "build",
+      "pass": true
+    }
+  ],
+  "agentExit": 0,
+  "timedOut": false,
+  "durationMs": 32245,
+  "turns": 8,
+  "tokens": {
+    "input": 16,
+    "output": 3823,
+    "cacheRead": 216479,
+    "cacheWrite": 27416
+  },
+  "costUsd": 0.1413844,
+  "filesChanged": [
+    "src/app.ts",
+    "src/users/user.routes.ts",
+    "src/users/user.service.ts",
+    "test/users.spec.ts"
+  ],
+  "harness": "d151170"
+}

@@ -1,0 +1,48 @@
+{
+  "id": "20261205T054339Z-v5-decorators-standard-claude-build-api-key-guard-3",
+  "task": "build-api-key-guard",
+  "family": "build",
+  "framework": {
+    "label": "v5-decorators-standard",
+    "prototype": "v5-decorators-standard",
+    "micro": "4.5.0",
+    "source": "prototype",
+    "commit": "f5d19de"
+  },
+  "agent": {
+    "name": "claude",
+    "version": "2.1.337 (Claude Code)",
+    "model": "claude-sonnet-5-5"
+  },
+  "sandboxed": true,
+  "startedAt": "20261205T054339Z",
+  "pass": true,
+  "compiles": true,
+  "checks": [
+    {
+      "mode": "dev",
+      "pass": true
+    },
+    {
+      "mode": "build",
+      "pass": true
+    }
+  ],
+  "agentExit": 0,
+  "timedOut": false,
+  "durationMs": 74172,
+  "turns": 7,
+  "tokens": {
+    "input": 14,
+    "output": 4221,
+    "cacheRead": 181830,
+    "cacheWrite": 21838
+  },
+  "costUsd": 0.1284305,
+  "filesChanged": [
+    "src/auth/api-key.middleware.ts",
+    "src/users/user.controller.ts",
+    "test/users.spec.ts"
+  ],
+  "harness": "d151170"
+}

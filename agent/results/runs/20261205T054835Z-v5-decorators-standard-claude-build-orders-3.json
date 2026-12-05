@@ -1,0 +1,51 @@
+{
+  "id": "20261205T054835Z-v5-decorators-standard-claude-build-orders-3",
+  "task": "build-orders",
+  "family": "build",
+  "framework": {
+    "label": "v5-decorators-standard",
+    "prototype": "v5-decorators-standard",
+    "micro": "4.5.0",
+    "source": "prototype",
+    "commit": "f5d19de"
+  },
+  "agent": {
+    "name": "claude",
+    "version": "2.1.337 (Claude Code)",
+    "model": "claude-sonnet-5-5"
+  },
+  "sandboxed": true,
+  "startedAt": "20261205T054835Z",
+  "pass": true,
+  "compiles": true,
+  "checks": [
+    {
+      "mode": "dev",
+      "pass": true
+    },
+    {
+      "mode": "build",
+      "pass": true
+    }
+  ],
+  "agentExit": 0,
+  "timedOut": false,
+  "durationMs": 36130,
+  "turns": 4,
+  "tokens": {
+    "input": 8,
+    "output": 4541,
+    "cacheRead": 88901,
+    "cacheWrite": 16701
+  },
+  "costUsd": 0.1097171,
+  "filesChanged": [
+    "src/app.module.ts",
+    "src/orders/order.controller.ts",
+    "src/orders/order.schema.ts",
+    "src/orders/order.service.ts",
+    "src/users/user.service.ts",
+    "test/orders.spec.ts"
+  ],
+  "harness": "d151170"
+}

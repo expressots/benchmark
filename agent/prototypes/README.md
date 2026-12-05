@@ -167,4 +167,6 @@ Running the source: Node runs TypeScript by removing its types, and decorators a
 - **Familiarity.** The legacy decorator style is close to NestJS and to ExpressoTS v4; the standard decorator style is close to Angular's `inject()`; the functional style is close to Hono, Fastify and Elysia.
 - **Speed.** None. [`speed/run.ts`](speed/run.ts) measures the three on three routes next to `@expressots/micro` with the validation written by hand: a plain route, a path parameter converted by a schema, and a validated JSON body. All three were within 3% of it on every route ([5 December 2026](speed/results/2026-12-05T0132Z.json): about 16,000 requests a second on the first two, 10,400 to 10,700 with the body, p99 9 to 14 ms; three rounds of 10 seconds, 100 connections). Each style does its work once at start, so a request costs the same.
 
-Which of these differences matters to an agent is what the benchmark measures.
+## What agents did with them
+
+[5 December 2026](../results/2026-12-05-d1-prototypes.md): Claude Code and Codex built the four build tasks three times on each prototype and on ExpressoTS 4.5.0. All 96 runs passed. On every prototype both agents used far fewer tokens than on 4.5.0 (Claude 39–51% fewer, Codex 60–63%), partly because a prototype is much smaller than v4. Between the three v5 styles the differences were small and the two agents ranked them differently: the API's style is not what moves an agent's cost.

@@ -1,0 +1,51 @@
+{
+  "id": "20261205T062907Z-v5-functional-codex-build-audit-log-1",
+  "task": "build-audit-log",
+  "family": "build",
+  "framework": {
+    "label": "v5-functional",
+    "prototype": "v5-functional",
+    "micro": "4.5.0",
+    "source": "prototype",
+    "commit": "dabe458"
+  },
+  "agent": {
+    "name": "codex",
+    "version": "codex-cli 0.174.0",
+    "model": "gpt-6.1-terra"
+  },
+  "sandboxed": true,
+  "startedAt": "20261205T062907Z",
+  "pass": true,
+  "compiles": true,
+  "checks": [
+    {
+      "mode": "dev",
+      "pass": true
+    },
+    {
+      "mode": "build",
+      "pass": true
+    }
+  ],
+  "agentExit": 0,
+  "timedOut": false,
+  "durationMs": 46312,
+  "turns": 14,
+  "tokens": {
+    "input": 5589,
+    "output": 1931,
+    "cacheRead": 96384,
+    "cacheWrite": 0
+  },
+  "filesChanged": [
+    "src/app.ts",
+    "src/audit/audit.routes.ts",
+    "src/audit/audit.service.ts",
+    "src/deps.ts",
+    "src/users/user.routes.ts",
+    "src/users/user.service.ts",
+    "test/audit.spec.ts"
+  ],
+  "harness": "d151170"
+}

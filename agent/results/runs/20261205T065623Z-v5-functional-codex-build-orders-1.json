@@ -1,0 +1,49 @@
+{
+  "id": "20261205T065623Z-v5-functional-codex-build-orders-1",
+  "task": "build-orders",
+  "family": "build",
+  "framework": {
+    "label": "v5-functional",
+    "prototype": "v5-functional",
+    "micro": "4.5.0",
+    "source": "prototype",
+    "commit": "dabe458"
+  },
+  "agent": {
+    "name": "codex",
+    "version": "codex-cli 0.174.0",
+    "model": "gpt-6.1-terra"
+  },
+  "sandboxed": true,
+  "startedAt": "20261205T065623Z",
+  "pass": true,
+  "compiles": true,
+  "checks": [
+    {
+      "mode": "dev",
+      "pass": true
+    },
+    {
+      "mode": "build",
+      "pass": true
+    }
+  ],
+  "agentExit": 0,
+  "timedOut": false,
+  "durationMs": 49644,
+  "turns": 5,
+  "tokens": {
+    "input": 5439,
+    "output": 1933,
+    "cacheRead": 78976,
+    "cacheWrite": 0
+  },
+  "filesChanged": [
+    "src/app.ts",
+    "src/deps.ts",
+    "src/orders/order.routes.ts",
+    "src/orders/order.service.ts",
+    "test/orders.spec.ts"
+  ],
+  "harness": "d151170"
+}

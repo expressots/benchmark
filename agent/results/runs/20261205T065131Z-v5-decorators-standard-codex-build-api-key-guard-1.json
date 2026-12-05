@@ -1,0 +1,46 @@
+{
+  "id": "20261205T065131Z-v5-decorators-standard-codex-build-api-key-guard-1",
+  "task": "build-api-key-guard",
+  "family": "build",
+  "framework": {
+    "label": "v5-decorators-standard",
+    "prototype": "v5-decorators-standard",
+    "micro": "4.5.0",
+    "source": "prototype",
+    "commit": "f5d19de"
+  },
+  "agent": {
+    "name": "codex",
+    "version": "codex-cli 0.174.0",
+    "model": "gpt-6.1-terra"
+  },
+  "sandboxed": true,
+  "startedAt": "20261205T065131Z",
+  "pass": true,
+  "compiles": true,
+  "checks": [
+    {
+      "mode": "dev",
+      "pass": true
+    },
+    {
+      "mode": "build",
+      "pass": true
+    }
+  ],
+  "agentExit": 0,
+  "timedOut": false,
+  "durationMs": 40023,
+  "turns": 5,
+  "tokens": {
+    "input": 5559,
+    "output": 1598,
+    "cacheRead": 78720,
+    "cacheWrite": 0
+  },
+  "filesChanged": [
+    "src/users/user.controller.ts",
+    "test/users.spec.ts"
+  ],
+  "harness": "d151170"
+}

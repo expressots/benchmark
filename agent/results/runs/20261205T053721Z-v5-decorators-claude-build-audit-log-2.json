@@ -1,0 +1,50 @@
+{
+  "id": "20261205T053721Z-v5-decorators-claude-build-audit-log-2",
+  "task": "build-audit-log",
+  "family": "build",
+  "framework": {
+    "label": "v5-decorators",
+    "prototype": "v5-decorators",
+    "micro": "4.5.0",
+    "source": "prototype",
+    "commit": "dabe458"
+  },
+  "agent": {
+    "name": "claude",
+    "version": "2.1.337 (Claude Code)",
+    "model": "claude-sonnet-5-5"
+  },
+  "sandboxed": true,
+  "startedAt": "20261205T053721Z",
+  "pass": true,
+  "compiles": true,
+  "checks": [
+    {
+      "mode": "dev",
+      "pass": true
+    },
+    {
+      "mode": "build",
+      "pass": true
+    }
+  ],
+  "agentExit": 0,
+  "timedOut": false,
+  "durationMs": 26406,
+  "turns": 3,
+  "tokens": {
+    "input": 6,
+    "output": 2320,
+    "cacheRead": 59744,
+    "cacheWrite": 12800
+  },
+  "costUsd": 0.0744779,
+  "filesChanged": [
+    "src/app.module.ts",
+    "src/audit/audit-log.service.ts",
+    "src/audit/audit.controller.ts",
+    "src/users/user.service.ts",
+    "test/audit.spec.ts"
+  ],
+  "harness": "d151170"
+}

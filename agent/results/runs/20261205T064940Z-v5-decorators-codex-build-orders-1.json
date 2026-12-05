@@ -1,0 +1,48 @@
+{
+  "id": "20261205T064940Z-v5-decorators-codex-build-orders-1",
+  "task": "build-orders",
+  "family": "build",
+  "framework": {
+    "label": "v5-decorators",
+    "prototype": "v5-decorators",
+    "micro": "4.5.0",
+    "source": "prototype",
+    "commit": "dabe458"
+  },
+  "agent": {
+    "name": "codex",
+    "version": "codex-cli 0.174.0",
+    "model": "gpt-6.1-terra"
+  },
+  "sandboxed": true,
+  "startedAt": "20261205T064940Z",
+  "pass": true,
+  "compiles": true,
+  "checks": [
+    {
+      "mode": "dev",
+      "pass": true
+    },
+    {
+      "mode": "build",
+      "pass": true
+    }
+  ],
+  "agentExit": 0,
+  "timedOut": false,
+  "durationMs": 61635,
+  "turns": 6,
+  "tokens": {
+    "input": 5961,
+    "output": 2624,
+    "cacheRead": 98816,
+    "cacheWrite": 0
+  },
+  "filesChanged": [
+    "src/app.module.ts",
+    "src/orders/order.controller.ts",
+    "src/orders/order.service.ts",
+    "test/orders.spec.ts"
+  ],
+  "harness": "d151170"
+}
