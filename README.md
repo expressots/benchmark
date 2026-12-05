@@ -42,7 +42,7 @@ node http/run.ts --framework local --repo ../expressots
 
 - **Not a ranking of frameworks.** The HTTP comparison includes servers that are faster than ExpressoTS, on purpose. A benchmark only the author can win is not evidence.
 - **Not a ranking of agents.** Turns are counted by each agent in its own way. The comparison that holds is one agent on two versions of the framework.
-- **Not large.** Two task families, eight tasks. The result files say how many runs stand behind each number.
+- **Not large.** Two task families, nine tasks. The result files say how many runs stand behind each number.
 
 ## Licence
 

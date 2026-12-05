@@ -1,0 +1,9 @@
+{
+    "family": "build",
+    "title": "A new resource: orders with nested validation, a lookup and filtering",
+    "prompt": "Add orders. `POST /api/orders` takes `{ \"userId\": <number>, \"items\": [{ \"sku\": <text>, \"quantity\": <number> }] }` and answers 201 with the order `{ \"id\", \"userId\", \"items\", \"itemCount\" }`: ids start at 1 and count up, and `itemCount` is the sum of the quantities. It answers 400 when the body breaks a rule: `userId` missing or not a number, no items or more than 20, an empty `sku`, a `quantity` that is not a whole number from 1 to 99. It answers 422, with a JSON body, when no user has that `userId`. A refused request creates nothing. `GET /api/orders/:id` answers the order, or 404. `GET /api/orders` answers every order, newest first, and `GET /api/orders?userId=<id>` only that user's orders, newest first. It must work under `npm run dev` and in the built application.",
+    "modes": [
+        "dev",
+        "build"
+    ]
+}

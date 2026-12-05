@@ -3,7 +3,7 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { CACHE, ROOT, cloneTree, must, overlay } from "./lib.ts";
+import { CACHE, cloneTree, must, overlay } from "./lib.ts";
 import type { Framework } from "./frameworks.ts";
 import type { Task } from "./tasks.ts";
 
@@ -13,7 +13,7 @@ export function createWorkspace(framework: Framework, task: Task, runId: string)
     const dir = path.join(CACHE, "runs", runId);
     fs.mkdirSync(dir, { recursive: true });
 
-    overlay(path.join(ROOT, "base"), dir);
+    overlay(framework.base, dir);
     overlay(path.join(task.dir, "start"), dir);
     // The manifest and lockfile the install produced, so what the project
     // declares is what is in node_modules.
