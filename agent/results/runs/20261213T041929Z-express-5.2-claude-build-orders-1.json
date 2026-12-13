@@ -1,0 +1,48 @@
+{
+  "id": "20261213T041929Z-express-5.2-claude-build-orders-1",
+  "task": "build-orders",
+  "family": "build",
+  "framework": {
+    "label": "express-5.2",
+    "express": "5.2.1",
+    "source": "baseline"
+  },
+  "agent": {
+    "name": "claude",
+    "version": "2.1.346 (Claude Code)",
+    "model": "claude-sonnet-5-5"
+  },
+  "sandboxed": true,
+  "startedAt": "20261213T041929Z",
+  "pass": true,
+  "compiles": true,
+  "checks": [
+    {
+      "mode": "dev",
+      "pass": true
+    },
+    {
+      "mode": "build",
+      "pass": true
+    }
+  ],
+  "agentExit": 0,
+  "timedOut": false,
+  "durationMs": 31145,
+  "turns": 4,
+  "tokens": {
+    "input": 8,
+    "output": 4182,
+    "cacheRead": 84013,
+    "cacheWrite": 14733
+  },
+  "costUsd": 0.1091693,
+  "filesChanged": [
+    "src/app.ts",
+    "src/orders/order.router.ts",
+    "src/orders/order.service.ts",
+    "src/users/user.service.ts",
+    "test/orders.spec.ts"
+  ],
+  "harness": "6d9c5cb"
+}

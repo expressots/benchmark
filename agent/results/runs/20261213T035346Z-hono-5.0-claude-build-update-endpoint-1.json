@@ -1,0 +1,47 @@
+{
+  "id": "20261213T035346Z-hono-5.0-claude-build-update-endpoint-1",
+  "task": "build-update-endpoint",
+  "family": "build",
+  "framework": {
+    "label": "hono-5.0",
+    "hono": "5.0.2",
+    "@hono/node-server": "2.1.11",
+    "source": "baseline"
+  },
+  "agent": {
+    "name": "claude",
+    "version": "2.1.346 (Claude Code)",
+    "model": "claude-sonnet-5-5"
+  },
+  "sandboxed": true,
+  "startedAt": "20261213T035346Z",
+  "pass": true,
+  "compiles": true,
+  "checks": [
+    {
+      "mode": "dev",
+      "pass": true
+    },
+    {
+      "mode": "build",
+      "pass": true
+    }
+  ],
+  "agentExit": 0,
+  "timedOut": false,
+  "durationMs": 36220,
+  "turns": 6,
+  "tokens": {
+    "input": 12,
+    "output": 4099,
+    "cacheRead": 139690,
+    "cacheWrite": 17338
+  },
+  "costUsd": 0.124335,
+  "filesChanged": [
+    "src/users/user.routes.ts",
+    "src/users/user.service.ts",
+    "test/users.spec.ts"
+  ],
+  "harness": "6d9c5cb"
+}

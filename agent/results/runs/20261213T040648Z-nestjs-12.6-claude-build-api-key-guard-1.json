@@ -1,0 +1,48 @@
+{
+  "id": "20261213T040648Z-nestjs-12.6-claude-build-api-key-guard-1",
+  "task": "build-api-key-guard",
+  "family": "build",
+  "framework": {
+    "label": "nestjs-12.6",
+    "@nestjs/core": "12.6.3",
+    "@nestjs/common": "12.6.3",
+    "@nestjs/platform-express": "12.6.3",
+    "source": "baseline"
+  },
+  "agent": {
+    "name": "claude",
+    "version": "2.1.346 (Claude Code)",
+    "model": "claude-sonnet-5-5"
+  },
+  "sandboxed": true,
+  "startedAt": "20261213T040648Z",
+  "pass": true,
+  "compiles": true,
+  "checks": [
+    {
+      "mode": "dev",
+      "pass": true
+    },
+    {
+      "mode": "build",
+      "pass": true
+    }
+  ],
+  "agentExit": 0,
+  "timedOut": false,
+  "durationMs": 31991,
+  "turns": 4,
+  "tokens": {
+    "input": 8,
+    "output": 3760,
+    "cacheRead": 88643,
+    "cacheWrite": 14853
+  },
+  "costUsd": 0.10589230000000001,
+  "filesChanged": [
+    "src/auth/api-key.guard.ts",
+    "src/users/user.controller.ts",
+    "test/api-key.spec.ts"
+  ],
+  "harness": "6d9c5cb"
+}

@@ -1,0 +1,49 @@
+{
+  "id": "20261213T040505Z-hono-5.0-claude-build-audit-log-1",
+  "task": "build-audit-log",
+  "family": "build",
+  "framework": {
+    "label": "hono-5.0",
+    "hono": "5.0.2",
+    "@hono/node-server": "2.1.11",
+    "source": "baseline"
+  },
+  "agent": {
+    "name": "claude",
+    "version": "2.1.346 (Claude Code)",
+    "model": "claude-sonnet-5-5"
+  },
+  "sandboxed": true,
+  "startedAt": "20261213T040505Z",
+  "pass": true,
+  "compiles": true,
+  "checks": [
+    {
+      "mode": "dev",
+      "pass": true
+    },
+    {
+      "mode": "build",
+      "pass": true
+    }
+  ],
+  "agentExit": 0,
+  "timedOut": false,
+  "durationMs": 23219,
+  "turns": 4,
+  "tokens": {
+    "input": 8,
+    "output": 2658,
+    "cacheRead": 85307,
+    "cacheWrite": 14313
+  },
+  "costUsd": 0.09237870000000001,
+  "filesChanged": [
+    "src/app.ts",
+    "src/audit/audit.routes.ts",
+    "src/audit/audit.service.ts",
+    "src/users/user.service.ts",
+    "test/audit.spec.ts"
+  ],
+  "harness": "6d9c5cb"
+}
