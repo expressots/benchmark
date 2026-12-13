@@ -8,9 +8,18 @@ export interface FrameworkEntry {
     /**
      * `npm`: a published version. `local`: packed from a checkout of the
      * monorepo. `prototype`: a design prototype in `prototypes/`, built and
-     * packed from there.
+     * packed from there. `baseline`: another framework, installed from npm
+     * at the versions its starting project pins, for comparison.
      */
-    source: "npm" | "local" | "prototype";
+    source: "npm" | "local" | "prototype" | "baseline";
+    /** For a baseline: the packages that make up the framework, recorded with their versions. */
+    packages?: string[];
+    /**
+     * How `dev` mode starts the project, from the workspace. Defaults to
+     * `tsx src/main.ts`, as `expressots dev` does. A framework whose
+     * dependency injection needs emitted type metadata gives its own.
+     */
+    dev?: string[];
     version?: string;
     /** For a prototype: its folder under `prototypes/`. */
     prototype?: string;
@@ -31,6 +40,8 @@ export interface Framework {
     /** The folder of each task's known fix for this framework. */
     solution: string;
     guidanceFile: string;
+    /** How `dev` mode starts the project, from the workspace. */
+    dev: string[];
     /** Paths outside the install that its manifest refers to: packed tarballs. */
     readable: string[];
     /** What is installed, as the run records it. */
@@ -82,7 +93,11 @@ export function prepareFramework(label: string, repo?: string): Framework {
         const manifest = fs.readFileSync(path.join(base, "package.json"), "utf-8");
         let commit: string | undefined;
 
-        if (entry.source === "npm") {
+        if (entry.source === "baseline") {
+            fs.writeFileSync(path.join(dir, "package.json"), manifest);
+            console.log(`Installing the ${label} baseline from npm...`);
+            must("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund"], { cwd: dir });
+        } else if (entry.source === "npm") {
             fs.writeFileSync(path.join(dir, "package.json"), manifest.replaceAll("__FRAMEWORK__", entry.version!));
             console.log(`Installing ExpressoTS ${entry.version} from npm...`);
             must("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund"], { cwd: dir });
@@ -105,7 +120,16 @@ export function prepareFramework(label: string, repo?: string): Framework {
             commit = sh("git", ["rev-parse", "--short", "HEAD"], { cwd: repo }).stdout.trim();
         }
 
-        if (entry.source === "prototype") {
+        if (entry.source === "baseline") {
+            const versions: Record<string, string> = {};
+            for (const name of entry.packages ?? []) {
+                if (!fs.existsSync(path.join(dir, "node_modules", name))) {
+                    throw new Error(`${name} is missing after the install of "${label}".`);
+                }
+                versions[name] = installedVersion(dir, name);
+            }
+            writeJson(stamp, { ...versions, source: entry.source });
+        } else if (entry.source === "prototype") {
             const name = `expressots-${entry.prototype}`;
             for (const required of [name, "@expressots/micro"]) {
                 if (!fs.existsSync(path.join(dir, "node_modules", required))) {
@@ -145,6 +169,7 @@ export function prepareFramework(label: string, repo?: string): Framework {
         dir,
         base,
         solution: entry.solution ?? "solution",
+        dev: entry.dev ?? ["node_modules/.bin/tsx", "src/main.ts"],
         guidanceFile,
         readable,
         resolved: readJson(stamp),

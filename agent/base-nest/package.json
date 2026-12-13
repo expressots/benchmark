@@ -1,0 +1,34 @@
+{
+    "name": "users-api",
+    "version": "1.0.0",
+    "private": true,
+    "description": "A small NestJS application: the starting point of every benchmark task, for comparison",
+    "main": "dist/src/main.js",
+    "engines": {
+        "node": ">=20.19.0"
+    },
+    "scripts": {
+        "dev": "nest start --watch",
+        "build": "nest build",
+        "prod": "node dist/src/main.js",
+        "start:once": "nest start",
+        "test": "tsc -p tsconfig.json && node --test \"dist/test/**/*.spec.js\""
+    },
+    "dependencies": {
+        "@nestjs/common": "12.6.3",
+        "@nestjs/core": "12.6.3",
+        "@nestjs/platform-express": "12.6.3",
+        "class-transformer": "0.5.1",
+        "class-validator": "0.15.1",
+        "reflect-metadata": "0.2.2",
+        "rxjs": "7.8.2",
+        "zod": "4.6.7"
+    },
+    "devDependencies": {
+        "@nestjs/cli": "12.0.15",
+        "@nestjs/testing": "12.6.3",
+        "@types/express": "5.0.6",
+        "@types/node": "25.0.3",
+        "typescript": "5.9.3"
+    }
+}
