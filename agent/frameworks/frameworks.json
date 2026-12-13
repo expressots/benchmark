@@ -23,6 +23,11 @@
         "version": "4.5.0",
         "guidance": "AGENTS.4.4.md"
     },
+    "4.5.1": {
+        "source": "npm",
+        "version": "4.5.1",
+        "guidance": "AGENTS.4.4.md"
+    },
     "v5-functional": {
         "source": "prototype",
         "prototype": "v5-functional",
@@ -43,5 +48,39 @@
         "base": "base-v5-decorators-standard",
         "solution": "solution.v5-decorators-standard",
         "guidance": "AGENTS.v5-decorators-standard.md"
+    },
+    "nestjs-12.6": {
+        "source": "baseline",
+        "base": "base-nest",
+        "solution": "solution.nest",
+        "guidance": "AGENTS.nest.md",
+        "packages": [
+            "@nestjs/core",
+            "@nestjs/common",
+            "@nestjs/platform-express"
+        ],
+        "dev": [
+            "node_modules/.bin/nest",
+            "start"
+        ]
+    },
+    "hono-5.0": {
+        "source": "baseline",
+        "base": "base-hono",
+        "solution": "solution.hono",
+        "guidance": "AGENTS.hono.md",
+        "packages": [
+            "hono",
+            "@hono/node-server"
+        ]
+    },
+    "express-5.2": {
+        "source": "baseline",
+        "base": "base-express",
+        "solution": "solution.express",
+        "guidance": "AGENTS.express.md",
+        "packages": [
+            "express"
+        ]
     }
 }

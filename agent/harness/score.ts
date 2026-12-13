@@ -8,6 +8,7 @@ import { spawn } from "node:child_process";
 import * as path from "node:path";
 import { pathToFileURL } from "node:url";
 import { freePort, sh } from "./lib.ts";
+import type { Framework } from "./frameworks.ts";
 import type { Task } from "./tasks.ts";
 
 export interface CheckResult {
@@ -53,10 +54,10 @@ async function waitUntilServing(baseUrl: string, exited: () => boolean, withinMs
     return false;
 }
 
-async function checkInMode(workspace: string, task: Task, mode: "dev" | "build"): Promise<CheckResult> {
+async function checkInMode(workspace: string, task: Task, mode: "dev" | "build", dev: string[]): Promise<CheckResult> {
     let command: string[];
     if (mode === "dev") {
-        command = [bin(workspace, "tsx"), "src/main.ts"];
+        command = [path.join(workspace, dev[0]), ...dev.slice(1)];
     } else {
         const built = sh(bin(workspace, "tsc"), ["-p", "tsconfig.build.json"], { cwd: workspace, timeoutMs: 180_000 });
         if (built.status !== 0) {
@@ -122,11 +123,11 @@ async function checkInMode(workspace: string, task: Task, mode: "dev" | "build")
     }
 }
 
-export async function score(workspace: string, task: Task): Promise<Score> {
+export async function score(workspace: string, task: Task, framework: Pick<Framework, "dev">): Promise<Score> {
     const compiled = sh(bin(workspace, "tsc"), ["--noEmit", "-p", "tsconfig.json"], { cwd: workspace, timeoutMs: 180_000 });
     const checks: CheckResult[] = [];
     for (const mode of task.modes) {
-        checks.push(await checkInMode(workspace, task, mode));
+        checks.push(await checkInMode(workspace, task, mode, framework.dev));
     }
     const compiles = compiled.status === 0;
     return { compiles, checks, pass: compiles && checks.every((check) => check.pass) };

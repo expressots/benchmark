@@ -1,0 +1,48 @@
+{
+  "id": "20261213T044709Z-v5-decorators-standard-claude-build-update-endpoint-1",
+  "task": "build-update-endpoint",
+  "family": "build",
+  "framework": {
+    "label": "v5-decorators-standard",
+    "prototype": "v5-decorators-standard",
+    "micro": "4.5.0",
+    "source": "prototype",
+    "commit": "f5d19de"
+  },
+  "agent": {
+    "name": "claude",
+    "version": "2.1.346 (Claude Code)",
+    "model": "claude-sonnet-5-5"
+  },
+  "sandboxed": true,
+  "startedAt": "20261213T044709Z",
+  "pass": true,
+  "compiles": true,
+  "checks": [
+    {
+      "mode": "dev",
+      "pass": true
+    },
+    {
+      "mode": "build",
+      "pass": true
+    }
+  ],
+  "agentExit": 0,
+  "timedOut": false,
+  "durationMs": 29991,
+  "turns": 6,
+  "tokens": {
+    "input": 12,
+    "output": 3767,
+    "cacheRead": 153527,
+    "cacheWrite": 26908
+  },
+  "costUsd": 0.1606787,
+  "filesChanged": [
+    "src/users/user.controller.ts",
+    "src/users/user.service.ts",
+    "test/users.spec.ts"
+  ],
+  "harness": "6d9c5cb"
+}

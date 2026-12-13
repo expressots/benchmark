@@ -1,0 +1,49 @@
+{
+  "id": "20261213T042143Z-hono-5.0-claude-build-orders-1",
+  "task": "build-orders",
+  "family": "build",
+  "framework": {
+    "label": "hono-5.0",
+    "hono": "5.0.2",
+    "@hono/node-server": "2.1.11",
+    "source": "baseline"
+  },
+  "agent": {
+    "name": "claude",
+    "version": "2.1.346 (Claude Code)",
+    "model": "claude-sonnet-5-5"
+  },
+  "sandboxed": true,
+  "startedAt": "20261213T042143Z",
+  "pass": true,
+  "compiles": true,
+  "checks": [
+    {
+      "mode": "dev",
+      "pass": true
+    },
+    {
+      "mode": "build",
+      "pass": true
+    }
+  ],
+  "agentExit": 0,
+  "timedOut": false,
+  "durationMs": 98774,
+  "turns": 5,
+  "tokens": {
+    "input": 10,
+    "output": 4878,
+    "cacheRead": 117594,
+    "cacheWrite": 18811
+  },
+  "costUsd": 0.13580340000000002,
+  "filesChanged": [
+    "src/app.ts",
+    "src/orders/order.routes.ts",
+    "src/orders/order.service.ts",
+    "src/users/user.service.ts",
+    "test/orders.spec.ts"
+  ],
+  "harness": "6d9c5cb"
+}

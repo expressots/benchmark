@@ -86,7 +86,7 @@ for (const framework of frameworks) {
                 solution: framework.solution,
             });
             const changed = changedFiles(workspace);
-            const result = await score(workspace, task);
+            const result = await score(workspace, task, framework);
             if (!result.pass) failures++;
 
             if (record) {

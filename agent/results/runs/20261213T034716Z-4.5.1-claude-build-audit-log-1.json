@@ -1,0 +1,50 @@
+{
+  "id": "20261213T034716Z-4.5.1-claude-build-audit-log-1",
+  "task": "build-audit-log",
+  "family": "build",
+  "framework": {
+    "label": "4.5.1",
+    "core": "4.5.1",
+    "adapter": "4.5.1",
+    "cli": "4.5.1",
+    "source": "npm"
+  },
+  "agent": {
+    "name": "claude",
+    "version": "2.1.346 (Claude Code)",
+    "model": "claude-sonnet-5-5"
+  },
+  "sandboxed": true,
+  "startedAt": "20261213T034716Z",
+  "pass": true,
+  "compiles": true,
+  "checks": [
+    {
+      "mode": "dev",
+      "pass": true
+    },
+    {
+      "mode": "build",
+      "pass": true
+    }
+  ],
+  "agentExit": 0,
+  "timedOut": false,
+  "durationMs": 31427,
+  "turns": 5,
+  "tokens": {
+    "input": 10,
+    "output": 2654,
+    "cacheRead": 117339,
+    "cacheWrite": 15987
+  },
+  "costUsd": 0.10224190000000001,
+  "filesChanged": [
+    "src/app.module.ts",
+    "src/audit/audit-log.service.ts",
+    "src/audit/audit.controller.ts",
+    "src/users/user.service.ts",
+    "test/users.spec.ts"
+  ],
+  "harness": "6d9c5cb"
+}

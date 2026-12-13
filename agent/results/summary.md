@@ -58,6 +58,10 @@ Every task together. Turns, tokens and time are medians over the runs; cost is t
 | --- | --- | --- | --- | --- | --- | --- |
 | 4.3.1 | 9 of 9 | 11 | 251,634 | 2,106 | 66 s | - |
 | 4.4.1 | 8 of 9 | 13 | 251,050 | 2,421 | 70 s | - |
+| 4.5.0 | 12 of 12 | 13 | 267,307 | 2,140 | 60 s | - |
+| v5-decorators | 12 of 12 | 7 | 105,241 | 1,813 | 46 s | - |
+| v5-decorators-standard | 12 of 12 | 7 | 114,988 | 1,928 | 49 s | - |
+| v5-functional | 12 of 12 | 8 | 103,922 | 1,932 | 49 s | - |
 
 By task:
 
@@ -65,9 +69,94 @@ By task:
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | build-api-key-guard | 4.3.1 | 3 of 3 | 13 | 251,634 | 2,106 | 66 s | - |
 | build-api-key-guard | 4.4.1 | 2 of 3 | 13 | 251,050 | 2,243 | 70 s | - |
+| build-api-key-guard | 4.5.0 | 3 of 3 | 12 | 269,832 | 1,947 | 54 s | - |
+| build-api-key-guard | v5-decorators | 3 of 3 | 7 | 102,766 | 1,519 | 40 s | - |
+| build-api-key-guard | v5-decorators-standard | 3 of 3 | 6 | 103,100 | 1,644 | 41 s | - |
+| build-api-key-guard | v5-functional | 3 of 3 | 8 | 102,267 | 1,630 | 40 s | - |
 | build-audit-log | 4.3.1 | 3 of 3 | 7 | 131,351 | 1,962 | 56 s | - |
 | build-audit-log | 4.4.1 | 3 of 3 | 8 | 212,449 | 1,868 | 54 s | - |
+| build-audit-log | 4.5.0 | 3 of 3 | 11 | 167,044 | 1,880 | 51 s | - |
+| build-audit-log | v5-decorators | 3 of 3 | 6 | 103,080 | 1,771 | 47 s | - |
+| build-audit-log | v5-decorators-standard | 3 of 3 | 6 | 103,415 | 1,722 | 42 s | - |
+| build-audit-log | v5-functional | 3 of 3 | 6 | 102,732 | 1,844 | 46 s | - |
+| build-orders | 4.5.0 | 3 of 3 | 13 | 264,782 | 3,301 | 85 s | - |
+| build-orders | v5-decorators | 3 of 3 | 6 | 107,401 | 2,588 | 62 s | - |
+| build-orders | v5-decorators-standard | 3 of 3 | 7 | 126,162 | 2,594 | 65 s | - |
+| build-orders | v5-functional | 3 of 3 | 7 | 123,186 | 2,318 | 56 s | - |
 | build-update-endpoint | 4.3.1 | 3 of 3 | 14 | 367,272 | 2,817 | 84 s | - |
 | build-update-endpoint | 4.4.1 | 3 of 3 | 17 | 433,440 | 2,762 | 103 s | - |
+| build-update-endpoint | 4.5.0 | 3 of 3 | 16 | 430,901 | 3,165 | 83 s | - |
+| build-update-endpoint | v5-decorators | 3 of 3 | 9 | 121,348 | 1,854 | 45 s | - |
+| build-update-endpoint | v5-decorators-standard | 3 of 3 | 10 | 125,596 | 2,084 | 52 s | - |
+| build-update-endpoint | v5-functional | 3 of 3 | 9 | 121,089 | 2,069 | 51 s | - |
+
+## claude (claude-sonnet-5-5, 2.1.337 (Claude Code))
+
+Every task together. Turns, tokens and time are medians over the runs; cost is the mean.
+
+| Framework | Passed | Turns | Tokens | Output tokens | Time | Cost per run |
+| --- | --- | --- | --- | --- | --- | --- |
+| 4.5.0 | 12 of 12 | 7 | 228,309 | 4,147 | 45 s | $0.15 |
+| v5-decorators | 12 of 12 | 5 | 137,314 | 2,973 | 27 s | $0.10 |
+| v5-decorators-standard | 12 of 12 | 4 | 110,659 | 3,220 | 38 s | $0.10 |
+| v5-functional | 12 of 12 | 6 | 145,279 | 3,440 | 32 s | $0.11 |
+
+By task:
+
+| Task | Framework | Passed | Turns | Tokens | Output tokens | Time | Cost per run |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| build-api-key-guard | 4.5.0 | 3 of 3 | 7 | 188,729 | 3,555 | 38 s | $0.13 |
+| build-api-key-guard | v5-decorators | 3 of 3 | 5 | 135,755 | 3,134 | 27 s | $0.11 |
+| build-api-key-guard | v5-decorators-standard | 3 of 3 | 5 | 136,410 | 2,770 | 40 s | $0.11 |
+| build-api-key-guard | v5-functional | 3 of 3 | 6 | 156,595 | 3,203 | 29 s | $0.11 |
+| build-audit-log | 4.5.0 | 3 of 3 | 5 | 135,106 | 2,923 | 32 s | $0.09 |
+| build-audit-log | v5-decorators | 3 of 3 | 3 | 75,190 | 2,490 | 22 s | $0.08 |
+| build-audit-log | v5-decorators-standard | 3 of 3 | 3 | 75,044 | 2,284 | 34 s | $0.07 |
+| build-audit-log | v5-functional | 3 of 3 | 3 | 73,443 | 2,028 | 19 s | $0.07 |
+| build-orders | 4.5.0 | 3 of 3 | 10 | 312,078 | 5,997 | 52 s | $0.18 |
+| build-orders | v5-decorators | 3 of 3 | 5 | 138,570 | 3,960 | 48 s | $0.12 |
+| build-orders | v5-decorators-standard | 3 of 3 | 4 | 110,347 | 4,541 | 40 s | $0.11 |
+| build-orders | v5-functional | 3 of 3 | 6 | 159,008 | 4,181 | 36 s | $0.12 |
+| build-update-endpoint | 4.5.0 | 3 of 3 | 9 | 313,040 | 4,839 | 54 s | $0.19 |
+| build-update-endpoint | v5-decorators | 3 of 3 | 6 | 170,443 | 2,960 | 27 s | $0.11 |
+| build-update-endpoint | v5-decorators-standard | 3 of 3 | 4 | 112,068 | 3,647 | 32 s | $0.11 |
+| build-update-endpoint | v5-functional | 3 of 3 | 6 | 164,332 | 3,669 | 31 s | $0.12 |
+
+## claude (claude-sonnet-5-5, 2.1.346 (Claude Code))
+
+Every task together. Turns, tokens and time are medians over the runs; cost is the mean.
+
+| Framework | Passed | Turns | Tokens | Output tokens | Time | Cost per run |
+| --- | --- | --- | --- | --- | --- | --- |
+| 4.5.1 | 12 of 12 | 10 | 349,971 | 6,302 | 61 s | $0.23 |
+| express-5.2 | 12 of 12 | 4 | 103,383 | 3,713 | 31 s | $0.10 |
+| hono-5.0 | 12 of 12 | 4 | 107,216 | 3,696 | 33 s | $0.11 |
+| nestjs-12.6 | 12 of 12 | 4 | 104,090 | 4,523 | 38 s | $0.12 |
+| v5-decorators-standard | 12 of 12 | 6 | 162,263 | 3,745 | 31 s | $0.13 |
+
+By task:
+
+| Task | Framework | Passed | Turns | Tokens | Output tokens | Time | Cost per run |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| build-api-key-guard | 4.5.1 | 3 of 3 | 9 | 310,601 | 5,217 | 56 s | $0.23 |
+| build-api-key-guard | express-5.2 | 3 of 3 | 4 | 103,183 | 3,778 | 31 s | $0.11 |
+| build-api-key-guard | hono-5.0 | 3 of 3 | 4 | 102,600 | 2,860 | 26 s | $0.10 |
+| build-api-key-guard | nestjs-12.6 | 3 of 3 | 4 | 100,842 | 3,238 | 28 s | $0.10 |
+| build-api-key-guard | v5-decorators-standard | 3 of 3 | 5 | 147,299 | 3,217 | 27 s | $0.14 |
+| build-audit-log | 4.5.1 | 3 of 3 | 5 | 135,990 | 2,654 | 31 s | $0.11 |
+| build-audit-log | express-5.2 | 3 of 3 | 4 | 100,182 | 2,473 | 23 s | $0.09 |
+| build-audit-log | hono-5.0 | 3 of 3 | 4 | 102,286 | 2,658 | 25 s | $0.10 |
+| build-audit-log | nestjs-12.6 | 3 of 3 | 3 | 77,244 | 2,682 | 25 s | $0.09 |
+| build-audit-log | v5-decorators-standard | 3 of 3 | 3 | 76,463 | 2,405 | 24 s | $0.08 |
+| build-orders | 4.5.1 | 3 of 3 | 11 | 391,928 | 7,867 | 66 s | $0.28 |
+| build-orders | express-5.2 | 3 of 3 | 4 | 102,936 | 4,182 | 32 s | $0.11 |
+| build-orders | hono-5.0 | 3 of 3 | 4 | 105,140 | 4,268 | 36 s | $0.12 |
+| build-orders | nestjs-12.6 | 3 of 3 | 6 | 177,032 | 6,499 | 50 s | $0.15 |
+| build-orders | v5-decorators-standard | 3 of 3 | 6 | 180,129 | 4,829 | 38 s | $0.15 |
+| build-update-endpoint | 4.5.1 | 3 of 3 | 13 | 495,808 | 6,921 | 66 s | $0.28 |
+| build-update-endpoint | express-5.2 | 3 of 3 | 5 | 130,148 | 3,647 | 31 s | $0.11 |
+| build-update-endpoint | hono-5.0 | 3 of 3 | 5 | 130,937 | 4,055 | 36 s | $0.12 |
+| build-update-endpoint | nestjs-12.6 | 3 of 3 | 4 | 113,166 | 5,572 | 46 s | $0.14 |
+| build-update-endpoint | v5-decorators-standard | 3 of 3 | 6 | 184,214 | 3,767 | 31 s | $0.16 |
 
 Tokens are everything the model read and wrote in the run, cached input included. Turns are counted by the agent itself, so they compare across frameworks for one agent and not across agents.
