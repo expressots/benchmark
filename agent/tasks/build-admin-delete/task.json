@@ -1,0 +1,13 @@
+{
+    "family": "build",
+    "title": "An admin-only delete beside a public health check",
+    "prompt": "Callers identify themselves with `Authorization: Bearer <token>`. The token in the `ADMIN_TOKEN` environment variable belongs to an administrator and the one in `USER_TOKEN` to an ordinary user; any other token, a header that is not a Bearer token, or no header at all means an anonymous caller. Add `DELETE /api/users/:id`, which only an administrator may call: answer 401 to an anonymous caller and 403 to an ordinary user, each with a JSON body; 404 when no user has that id; and 200 or 204 once the user is removed. Add `GET /api/health`, which answers 200 with a JSON body to every caller, with a token or without. `GET /api/users` and `POST /api/users` keep working as before for everyone. It must work under `npm run dev` and in the built application.",
+    "modes": [
+        "dev",
+        "build"
+    ],
+    "env": {
+        "ADMIN_TOKEN": "admin-5b8e1c7d",
+        "USER_TOKEN": "user-2f9a4e0b"
+    }
+}
