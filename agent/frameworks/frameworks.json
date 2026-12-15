@@ -82,5 +82,16 @@
         "packages": [
             "express"
         ]
+    },
+    "v5-preview-local": {
+        "source": "local",
+        "base": "base-v5-preview",
+        "solution": "solution.v5-preview",
+        "guidance": "AGENTS.v5-preview.md",
+        "packages": [
+            "@expressots/core",
+            "@expressots/micro",
+            "@expressots/cli"
+        ]
     }
 }
