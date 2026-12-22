@@ -10,6 +10,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { overlay, runGroup, sh } from "./lib.ts";
 import type { Task } from "./tasks.ts";
+import { type Trace, readClaudeStream, readTokens, secretValues } from "./trace.ts";
 
 export interface AgentOutcome {
     exitStatus: number | null;
@@ -20,6 +21,8 @@ export interface AgentOutcome {
     tokens?: { input: number; output: number; cacheRead: number; cacheWrite: number };
     costUsd?: number;
     model?: string;
+    /** What the agent did on the way, for an agent whose output says so. */
+    trace?: Trace;
     /** Everything the agent printed. Kept on this machine, never committed. */
     raw: string;
 }
@@ -130,7 +133,11 @@ export const agents: Record<string, Agent> = {
             const done = await launch(request, access, [
                 "claude",
                 "-p", request.task.prompt,
-                "--output-format", "json",
+                // Every step as it happens, one JSON event per line. The
+                // partial messages carry each answer's output tokens.
+                "--output-format", "stream-json",
+                "--verbose",
+                "--include-partial-messages",
                 // Edits and commands are allowed up front: nobody is there to
                 // be asked. No MCP servers and no settings of the person
                 // running the benchmark, so the agent sees only the project.
@@ -147,26 +154,17 @@ export const agents: Record<string, Agent> = {
                 durationMs: done.ms,
                 raw: done.stdout + (done.stderr ? `\n--- stderr ---\n${done.stderr}` : ""),
             };
-            try {
-                const result = JSON.parse(done.stdout) as {
-                    num_turns?: number;
-                    total_cost_usd?: number;
-                    usage?: Record<string, number>;
-                    modelUsage?: Record<string, unknown>;
-                };
+            const { result, trace } = readClaudeStream(done.stdout, {
+                workspace: request.workspace,
+                secrets: [...secretValues(), ...Object.values(request.task.env ?? {})],
+            });
+            outcome.trace = trace;
+            // No result: the run ended some other way. The raw output says how.
+            if (result) {
                 outcome.turns = result.num_turns;
                 outcome.costUsd = result.total_cost_usd;
-                if (result.usage) {
-                    outcome.tokens = {
-                        input: result.usage.input_tokens ?? 0,
-                        output: result.usage.output_tokens ?? 0,
-                        cacheRead: result.usage.cache_read_input_tokens ?? 0,
-                        cacheWrite: result.usage.cache_creation_input_tokens ?? 0,
-                    };
-                }
+                if (result.usage) outcome.tokens = readTokens(result.usage);
                 outcome.model = Object.keys(result.modelUsage ?? {}).join(", ") || request.model;
-            } catch {
-                // Not JSON: the run ended some other way. The raw output says how.
             }
             return outcome;
         },

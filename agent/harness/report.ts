@@ -4,7 +4,9 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { RESULTS, median, readJson } from "./lib.ts";
+import { RESULTS, groupBy, median, readJson } from "./lib.ts";
+import { toolTable } from "./tool-table.ts";
+import type { Trace } from "./trace.ts";
 
 interface Run {
     task: string;
@@ -15,6 +17,7 @@ interface Run {
     turns?: number;
     tokens?: { input: number; output: number; cacheRead: number; cacheWrite: number };
     costUsd?: number;
+    trace?: Trace;
 }
 
 const dir = path.join(RESULTS, "runs");
@@ -47,15 +50,6 @@ function row(label: string[], group: Run[]): string {
     ].join(" | ")} |`;
 }
 
-function groupBy<T>(items: T[], key: (item: T) => string): Map<string, T[]> {
-    const groups = new Map<string, T[]>();
-    for (const item of items) {
-        const k = key(item);
-        groups.set(k, [...(groups.get(k) ?? []), item]);
-    }
-    return groups;
-}
-
 const lines: string[] = ["# Agent benchmark results", ""];
 if (measured.length === 0) {
     lines.push("No agent runs are recorded yet.");
@@ -79,7 +73,7 @@ if (measured.length === 0) {
                 lines.push(row([task, framework], group));
             }
         }
-        lines.push("");
+        lines.push("", ...toolTable(ofAgent));
     }
     lines.push(
         "Tokens are everything the model read and wrote in the run, cached input included. " +

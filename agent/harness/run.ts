@@ -109,6 +109,7 @@ for (const framework of frameworks) {
                     turns: outcome.turns,
                     tokens: outcome.tokens,
                     costUsd: outcome.costUsd,
+                    trace: outcome.trace,
                     filesChanged: changed.filter((file) => !file.startsWith("dist/")),
                     harness: harnessCommit,
                 });
