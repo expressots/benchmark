@@ -1,0 +1,45 @@
+{
+  "id": "20261222T085537Z-express-5.2-claude-build-api-key-guard-1",
+  "task": "build-api-key-guard",
+  "family": "build",
+  "framework": {
+    "label": "express-5.2",
+    "express": "5.2.1",
+    "source": "baseline"
+  },
+  "agent": {
+    "name": "claude",
+    "version": "2.1.355 (Claude Code)",
+    "model": "claude-sonnet-5-5"
+  },
+  "sandboxed": true,
+  "startedAt": "20261222T085537Z",
+  "pass": true,
+  "compiles": true,
+  "checks": [
+    {
+      "mode": "dev",
+      "pass": true
+    },
+    {
+      "mode": "build",
+      "pass": true
+    }
+  ],
+  "agentExit": 0,
+  "timedOut": false,
+  "durationMs": 15324,
+  "turns": 4,
+  "tokens": {
+    "input": 8,
+    "output": 1329,
+    "cacheRead": 82354,
+    "cacheWrite": 11729
+  },
+  "costUsd": 0.0684574,
+  "filesChanged": [
+    "src/users/user.router.ts",
+    "test/users.spec.ts"
+  ],
+  "harness": "740ce52"
+}

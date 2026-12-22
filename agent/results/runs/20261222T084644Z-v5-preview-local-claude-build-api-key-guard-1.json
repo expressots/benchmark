@@ -1,0 +1,50 @@
+{
+  "id": "20261222T084644Z-v5-preview-local-claude-build-api-key-guard-1",
+  "task": "build-api-key-guard",
+  "family": "build",
+  "framework": {
+    "label": "v5-preview-local",
+    "@expressots/core": "4.5.2",
+    "@expressots/micro": "4.5.2",
+    "@expressots/cli": "4.5.2",
+    "source": "local",
+    "commit": "c682b6a5"
+  },
+  "agent": {
+    "name": "claude",
+    "version": "2.1.355 (Claude Code)",
+    "model": "claude-sonnet-5-5"
+  },
+  "sandboxed": true,
+  "startedAt": "20261222T084644Z",
+  "pass": true,
+  "compiles": true,
+  "checks": [
+    {
+      "mode": "dev",
+      "pass": true
+    },
+    {
+      "mode": "build",
+      "pass": true
+    }
+  ],
+  "agentExit": 0,
+  "timedOut": false,
+  "durationMs": 44570,
+  "turns": 8,
+  "tokens": {
+    "input": 16,
+    "output": 3730,
+    "cacheRead": 214277,
+    "cacheWrite": 20345
+  },
+  "costUsd": 0.1401397,
+  "filesChanged": [
+    "src/api-key.authenticator.ts",
+    "src/app.ts",
+    "src/users/user.controller.ts",
+    "test/users.spec.ts"
+  ],
+  "harness": "740ce52"
+}

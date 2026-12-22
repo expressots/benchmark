@@ -1,0 +1,48 @@
+{
+  "id": "20261222T090458Z-express-5.2-claude-build-admin-delete-1",
+  "task": "build-admin-delete",
+  "family": "build",
+  "framework": {
+    "label": "express-5.2",
+    "express": "5.2.1",
+    "source": "baseline"
+  },
+  "agent": {
+    "name": "claude",
+    "version": "2.1.355 (Claude Code)",
+    "model": "claude-sonnet-5-5"
+  },
+  "sandboxed": true,
+  "startedAt": "20261222T090458Z",
+  "pass": true,
+  "compiles": true,
+  "checks": [
+    {
+      "mode": "dev",
+      "pass": true
+    },
+    {
+      "mode": "build",
+      "pass": true
+    }
+  ],
+  "agentExit": 0,
+  "timedOut": false,
+  "durationMs": 18798,
+  "turns": 3,
+  "tokens": {
+    "input": 6,
+    "output": 2348,
+    "cacheRead": 59411,
+    "cacheWrite": 11723
+  },
+  "costUsd": 0.0763251,
+  "filesChanged": [
+    "src/app.ts",
+    "src/auth/auth.ts",
+    "src/health/health.router.ts",
+    "src/users/user.router.ts",
+    "src/users/user.service.ts"
+  ],
+  "harness": "740ce52"
+}

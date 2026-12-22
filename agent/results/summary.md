@@ -159,4 +159,34 @@ By task:
 | build-update-endpoint | nestjs-12.6 | 3 of 3 | 4 | 113,166 | 5,572 | 46 s | $0.14 |
 | build-update-endpoint | v5-decorators-standard | 3 of 3 | 6 | 184,214 | 3,767 | 31 s | $0.16 |
 
+## claude (claude-sonnet-5-5, 2.1.355 (Claude Code))
+
+Every task together. Turns, tokens and time are medians over the runs; cost is the mean.
+
+| Framework | Passed | Turns | Tokens | Output tokens | Time | Cost per run |
+| --- | --- | --- | --- | --- | --- | --- |
+| 4.4.1 | 13 of 15 | 10 | 309,129 | 4,731 | 56 s | $0.17 |
+| express-5.2 | 15 of 15 | 4 | 98,084 | 1,966 | 19 s | $0.08 |
+| v5-preview-local | 15 of 15 | 6 | 163,800 | 3,327 | 32 s | $0.11 |
+
+By task:
+
+| Task | Framework | Passed | Turns | Tokens | Output tokens | Time | Cost per run |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| build-admin-delete | 4.4.1 | 3 of 3 | 8 | 185,953 | 3,380 | 42 s | $0.13 |
+| build-admin-delete | express-5.2 | 3 of 3 | 4 | 101,233 | 3,345 | 26 s | $0.09 |
+| build-admin-delete | v5-preview-local | 3 of 3 | 8 | 218,716 | 3,717 | 41 s | $0.13 |
+| build-api-key-guard | 4.4.1 | 2 of 3 | 15 | 399,483 | 4,742 | 72 s | $0.15 |
+| build-api-key-guard | express-5.2 | 3 of 3 | 6 | 142,971 | 1,590 | 21 s | $0.07 |
+| build-api-key-guard | v5-preview-local | 3 of 3 | 8 | 238,368 | 3,730 | 40 s | $0.14 |
+| build-audit-log | 4.4.1 | 3 of 3 | 7 | 189,541 | 2,827 | 42 s | $0.11 |
+| build-audit-log | express-5.2 | 3 of 3 | 4 | 97,868 | 1,966 | 17 s | $0.07 |
+| build-audit-log | v5-preview-local | 3 of 3 | 4 | 102,638 | 1,850 | 26 s | $0.08 |
+| build-orders | 4.4.1 | 3 of 3 | 10 | 309,129 | 4,731 | 65 s | $0.18 |
+| build-orders | express-5.2 | 3 of 3 | 4 | 103,648 | 3,682 | 30 s | $0.10 |
+| build-orders | v5-preview-local | 3 of 3 | 6 | 163,800 | 3,547 | 32 s | $0.13 |
+| build-update-endpoint | 4.4.1 | 2 of 3 | 21 | 713,021 | 7,991 | 90 s | $0.28 |
+| build-update-endpoint | express-5.2 | 3 of 3 | 3 | 73,313 | 1,633 | 17 s | $0.07 |
+| build-update-endpoint | v5-preview-local | 3 of 3 | 5 | 132,032 | 2,557 | 25 s | $0.10 |
+
 Tokens are everything the model read and wrote in the run, cached input included. Turns are counted by the agent itself, so they compare across frameworks for one agent and not across agents.

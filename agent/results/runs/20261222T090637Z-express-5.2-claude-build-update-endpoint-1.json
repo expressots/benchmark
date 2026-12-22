@@ -1,0 +1,45 @@
+{
+  "id": "20261222T090637Z-express-5.2-claude-build-update-endpoint-1",
+  "task": "build-update-endpoint",
+  "family": "build",
+  "framework": {
+    "label": "express-5.2",
+    "express": "5.2.1",
+    "source": "baseline"
+  },
+  "agent": {
+    "name": "claude",
+    "version": "2.1.355 (Claude Code)",
+    "model": "claude-sonnet-5-5"
+  },
+  "sandboxed": true,
+  "startedAt": "20261222T090637Z",
+  "pass": true,
+  "compiles": true,
+  "checks": [
+    {
+      "mode": "dev",
+      "pass": true
+    },
+    {
+      "mode": "build",
+      "pass": true
+    }
+  ],
+  "agentExit": 0,
+  "timedOut": false,
+  "durationMs": 19137,
+  "turns": 3,
+  "tokens": {
+    "input": 6,
+    "output": 1813,
+    "cacheRead": 59271,
+    "cacheWrite": 12223
+  },
+  "costUsd": 0.0729611,
+  "filesChanged": [
+    "src/users/user.router.ts",
+    "src/users/user.service.ts"
+  ],
+  "harness": "740ce52"
+}

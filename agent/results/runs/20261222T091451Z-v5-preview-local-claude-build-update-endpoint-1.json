@@ -1,0 +1,49 @@
+{
+  "id": "20261222T091451Z-v5-preview-local-claude-build-update-endpoint-1",
+  "task": "build-update-endpoint",
+  "family": "build",
+  "framework": {
+    "label": "v5-preview-local",
+    "@expressots/core": "4.5.2",
+    "@expressots/micro": "4.5.2",
+    "@expressots/cli": "4.5.2",
+    "source": "local",
+    "commit": "c682b6a5"
+  },
+  "agent": {
+    "name": "claude",
+    "version": "2.1.355 (Claude Code)",
+    "model": "claude-sonnet-5-5"
+  },
+  "sandboxed": true,
+  "startedAt": "20261222T091451Z",
+  "pass": true,
+  "compiles": true,
+  "checks": [
+    {
+      "mode": "dev",
+      "pass": true
+    },
+    {
+      "mode": "build",
+      "pass": true
+    }
+  ],
+  "agentExit": 0,
+  "timedOut": false,
+  "durationMs": 24253,
+  "turns": 5,
+  "tokens": {
+    "input": 10,
+    "output": 2357,
+    "cacheRead": 114755,
+    "cacheWrite": 14910
+  },
+  "costUsd": 0.0947055,
+  "filesChanged": [
+    "src/users/user.controller.ts",
+    "src/users/user.service.ts",
+    "test/users.spec.ts"
+  ],
+  "harness": "740ce52"
+}

@@ -1,0 +1,52 @@
+{
+  "id": "20261222T091344Z-v5-preview-local-claude-build-audit-log-1",
+  "task": "build-audit-log",
+  "family": "build",
+  "framework": {
+    "label": "v5-preview-local",
+    "@expressots/core": "4.5.2",
+    "@expressots/micro": "4.5.2",
+    "@expressots/cli": "4.5.2",
+    "source": "local",
+    "commit": "c682b6a5"
+  },
+  "agent": {
+    "name": "claude",
+    "version": "2.1.355 (Claude Code)",
+    "model": "claude-sonnet-5-5"
+  },
+  "sandboxed": true,
+  "startedAt": "20261222T091344Z",
+  "pass": true,
+  "compiles": true,
+  "checks": [
+    {
+      "mode": "dev",
+      "pass": true
+    },
+    {
+      "mode": "build",
+      "pass": true
+    }
+  ],
+  "agentExit": 0,
+  "timedOut": false,
+  "durationMs": 26456,
+  "turns": 5,
+  "tokens": {
+    "input": 10,
+    "output": 2239,
+    "cacheRead": 115093,
+    "cacheWrite": 14750
+  },
+  "costUsd": 0.0929193,
+  "filesChanged": [
+    "src/app.ts",
+    "src/audit/audit-log.ts",
+    "src/audit/audit.controller.ts",
+    "src/audit/audit.module.ts",
+    "src/users/user.service.ts",
+    "test/users.spec.ts"
+  ],
+  "harness": "740ce52"
+}
