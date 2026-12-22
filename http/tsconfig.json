@@ -13,5 +13,6 @@
         "outDir": "./dist",
         "types": ["node"]
     },
-    "include": ["apps/**/*.ts"]
+    "include": ["apps/**/*.ts"],
+    "exclude": ["apps/expressots-v5"]
 }

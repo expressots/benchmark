@@ -23,15 +23,21 @@ export interface Report {
     loadAverage: { before: number; after: number };
     method: { rounds: number; durationSeconds: number; connections: number; fixedRatePerSecond: number; tool: string };
     machine: { cpu: string; cores: number; memoryGb: number; os: string; node: string };
+    /** `GET /hello`, on every server. */
     results: Row[];
+    /** `GET /me`, behind a bearer token, on the servers that have it. Not in results from before it was added. */
+    guarded?: Row[];
 }
 
-/** The table for one measurement, fastest server first. */
+/** The tables for one measurement, fastest server first. */
 export function table(report: Report): string {
-    const rows = [...report.results].sort(
-        (a, b) => b.saturation.requestsPerSecond - a.saturation.requestsPerSecond,
-    );
-    const noisy = rows.filter((row) => row.spread > 1.25).map((row) => row.name);
+    const fastestFirst = (rows: Row[]): Row[] =>
+        [...rows].sort((a, b) => b.saturation.requestsPerSecond - a.saturation.requestsPerSecond);
+    const isNoisy = (row: Row): boolean => row.spread > 1.25;
+    const noisy = [
+        ...fastestFirst(report.results).filter(isNoisy).map((row) => row.name),
+        ...fastestFirst(report.guarded ?? []).filter(isNoisy).map((row) => `${row.name} (guarded)`),
+    ];
     const warning = report.reliable
         ? ""
         : "> **Not reliable.** The machine was doing other work during this measurement" +
@@ -43,19 +49,21 @@ export function table(report: Report): string {
     const commit = report.expressots.commit;
     const version = (row: Row): string =>
         commit && row.name.startsWith("ExpressoTS") ? `${row.version}, built from ${commit}` : row.version;
-    return (
-        warning +
+    const tableOf = (rows: Row[]): string =>
         [
             `| Server | Version | Kind | Requests per second | p99 at saturation | p50 in a burst of ${burst} | p99 in a burst of ${burst} | Errors |`,
             "| --- | --- | --- | --- | --- | --- | --- | --- |",
-            ...rows.map(
+            ...fastestFirst(rows).map(
                 (row) =>
                     `| ${row.name} | ${version(row)} | ${row.kind} | ${row.saturation.requestsPerSecond.toLocaleString("en-US")} | ` +
                     `${row.saturation.latencyP99Ms} ms | ${row.fixedLoad.latencyP50Ms} ms | ${row.fixedLoad.latencyP99Ms} ms | ` +
                     `${row.fixedLoad.errors + row.saturation.errors} |`,
             ),
-        ].join("\n") +
-        "\n"
+        ].join("\n") + "\n";
+    return (
+        warning +
+        tableOf(report.results) +
+        (report.guarded?.length ? `\nThe guarded route, \`GET /me\` with a bearer token:\n\n${tableOf(report.guarded)}` : "")
     );
 }
 

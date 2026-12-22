@@ -4,15 +4,21 @@ How fast does ExpressoTS answer a request, next to the servers it is built on an
 
 ## What is measured
 
-Five servers answer `GET /hello` with the same JSON, `{"message":"Hello, world"}`:
+Seven servers answer `GET /hello` with the same JSON, `{"message":"Hello, world"}`:
 
 | Server | What it is | Source |
 | --- | --- | --- |
 | Fastify | HTTP server | [`apps/fastify/server.mjs`](apps/fastify/server.mjs) |
 | Express | HTTP server. ExpressoTS and, by default, NestJS run on it | [`apps/express/server.mjs`](apps/express/server.mjs) |
+| Hono | HTTP framework, on its Node server | [`apps/hono/server.mjs`](apps/hono/server.mjs) |
 | ExpressoTS `micro()` | The framework's functional API | [`apps/expressots-micro/server.mjs`](apps/expressots-micro/server.mjs) |
 | ExpressoTS | The framework's controllers and dependency injection | [`apps/expressots/main.ts`](apps/expressots/main.ts) |
+| ExpressoTS v5 preview | `@expressots/core/next`, served by `serve()` from `@expressots/micro/node` | [`apps/expressots-v5/main.ts`](apps/expressots-v5/main.ts) |
 | NestJS | Controllers and dependency injection, on Express | [`apps/nest/main.ts`](apps/nest/main.ts) |
+
+The v5 preview needs a version of ExpressoTS that has `@expressots/core/next`. The runner leaves it out for one that does not: until 4.6 is published, that is every version but `--framework local`.
+
+Express, Hono and the v5 preview also answer a **guarded route**, `GET /me`: `{"message":"Hello, Ada"}` for the right bearer token, 401 for anything else. It has a table of its own, and is there for the gate of 5.0, a guarded route at or below Hono. The three make the same check, a string comparison. Hono makes it in a small middleware rather than its own `bearerAuth`, which does more work (it hashes both tokens, or tests the header with a regular expression) and would flatter ExpressoTS.
 
 Each one is measured in two ways with [autocannon](https://github.com/mcollina/autocannon), over 100 connections:
 
@@ -23,6 +29,7 @@ Each one is measured in two ways with [autocannon](https://github.com/mcollina/a
 
 - One process per server, `NODE_ENV=production`, logging off, every other setting as the framework ships it.
 - The servers are measured one at a time, over several rounds, starting one place further along the list each round, so that drift on the machine does not favour whichever runs first. The figures are medians over the rounds.
+- Before each server is measured, its answers are checked: status, body, `Content-Type` and `Content-Length`, a 404 for an unknown path, and the refusals of the guarded route.
 - Each measurement follows three seconds of warm-up that are not recorded.
 - The machine has to be idle. The runner refuses to start when the load average is above a quarter of the cores, and marks a result as not reliable when one server's rounds differ by more than a quarter. `--force` measures anyway and keeps the mark.
 - The load generator runs on the same machine, over loopback. That measures the servers against each other. It does not predict what a deployment will serve.
@@ -31,12 +38,13 @@ Each one is measured in two ways with [autocannon](https://github.com/mcollina/a
 
 ```sh
 node http/run.ts --framework 4.3.1
-node http/run.ts --framework local --repo ../expressots   # a build that is not published yet
+node http/run.ts --framework local --repo ../expressots   # a build that is not published yet, with the v5 preview
+node http/check.ts --framework local --repo ../expressots # only check that the servers answer the same
 ```
 
-With `--framework local` the checkout is built, packed and installed as a published version would be. Its tracked files must have no uncommitted changes, because the result names the commit it measured; each commit is built once and kept.
+With `--framework local` the checkout is built, packed and installed as a published version would be. Install its dependencies first (`pnpm install`). Its tracked files must have no uncommitted changes, because the result names the commit it measured; each commit is built once and kept, until the servers here change.
 
-Options: `--rounds` (3), `--duration` in seconds per measurement (20), `--connections` (100), `--rate`, the requests a second of the bursts (1000).
+Options: `--rounds` (3), `--duration` in seconds per measurement (20), `--connections` (100), `--rate`, the requests a second of the bursts (1000), `--out`, the folder for the result files (`results/`).
 
 Results are written to `results/` as JSON, with the machine they were measured on, and as a table. `node http/report.ts` rebuilds the tables from the JSON files.
 
@@ -56,6 +64,15 @@ The [first comparison](https://github.com/expressots/expressots/wiki/Benchmark) 
 
 ```sh
 TARGET=http://127.0.0.1:3000 k6 run http/k6/script.js
+```
+
+It needs a server that is already running. `--prepare-only` installs and builds them and prints the folder to start one from. `ROUTE` and `TOKEN` ask for the guarded route:
+
+```sh
+node http/run.ts --framework local --repo ../expressots --prepare-only
+cd http/.cache/local-<commit>
+PORT=3000 BENCH_TOKEN=secret NODE_ENV=production node dist/expressots-v5/main.js   # or apps/hono/server.mjs
+TARGET=http://127.0.0.1:3000 ROUTE=/me TOKEN=secret k6 run http/k6/script.js       # in another terminal, from the repository
 ```
 
 That test held the load near 1,000 requests a second, so it could not say how many requests each server can serve. The saturation measurement here answers that.
