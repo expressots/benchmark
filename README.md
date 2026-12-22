@@ -5,7 +5,7 @@ Two measurements of [ExpressoTS](https://github.com/expressots/expressots), each
 | Folder | Question it answers | How |
 | --- | --- | --- |
 | [`agent/`](agent/README.md) | Does a release make the framework easier for a coding agent to work with? | An agent is given an ExpressoTS project and a short task: fix a mistake in it, or add a feature to it. A hidden check decides whether it succeeded. Turns, tokens and time are recorded, for one framework version against another. |
-| [`http/`](http/README.md) | How fast does ExpressoTS answer requests, next to the servers it is built on and the framework it is compared with? | The same route served by Fastify, Express, ExpressoTS (both of its APIs) and NestJS, measured with one load generator on one machine. |
+| [`http/`](http/README.md) | How fast does ExpressoTS answer requests, next to the servers it is built on and the framework it is compared with? | The same route served by Fastify, Express, Hono, ExpressoTS (both of its APIs, and the v5 preview) and NestJS, measured with one load generator on one machine. |
 
 Results are in `agent/results/` and `http/results/`. The agent benchmark's runs are summarised on the [wiki](https://github.com/expressots/expressots/wiki/Benchmark).
 

@@ -7,11 +7,13 @@
         "@expressots/adapter-express": "__FRAMEWORK__",
         "@expressots/core": "__FRAMEWORK__",
         "@expressots/shared": "__FRAMEWORK__",
+        "@hono/node-server": "2.1.11",
         "@nestjs/common": "12.6.3",
         "@nestjs/core": "12.6.3",
         "@nestjs/platform-express": "12.6.3",
         "express": "5.2.1",
         "fastify": "5.12.8",
+        "hono": "5.0.2",
         "reflect-metadata": "0.2.2",
         "rxjs": "7.8.2"
     },

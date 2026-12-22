@@ -1,0 +1,12 @@
+{
+    "extends": "./tsconfig.json",
+    "compilerOptions": {
+        "module": "node16",
+        "moduleResolution": "node16",
+        "lib": ["ES2022", "DOM"],
+        "experimentalDecorators": false,
+        "emitDecoratorMetadata": false
+    },
+    "include": ["apps/expressots-v5/**/*.ts"],
+    "exclude": []
+}
