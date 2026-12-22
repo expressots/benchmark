@@ -1,0 +1,51 @@
+{
+  "id": "20261222T085718Z-4.4.1-claude-build-admin-delete-1",
+  "task": "build-admin-delete",
+  "family": "build",
+  "framework": {
+    "label": "4.4.1",
+    "core": "4.4.1",
+    "adapter": "4.4.1",
+    "cli": "4.4.1",
+    "source": "npm"
+  },
+  "agent": {
+    "name": "claude",
+    "version": "2.1.355 (Claude Code)",
+    "model": "claude-sonnet-5-5"
+  },
+  "sandboxed": true,
+  "startedAt": "20261222T085718Z",
+  "pass": true,
+  "compiles": true,
+  "checks": [
+    {
+      "mode": "dev",
+      "pass": true
+    },
+    {
+      "mode": "build",
+      "pass": true
+    }
+  ],
+  "agentExit": 0,
+  "timedOut": false,
+  "durationMs": 55682,
+  "turns": 13,
+  "tokens": {
+    "input": 24,
+    "output": 5196,
+    "cacheRead": 317995,
+    "cacheWrite": 18671
+  },
+  "costUsd": 0.15849150000000004,
+  "filesChanged": [
+    "src/app.module.ts",
+    "src/health.controller.ts",
+    "src/users/auth.ts",
+    "src/users/user.controller.ts",
+    "src/users/user.service.ts",
+    "test/admin.spec.ts"
+  ],
+  "harness": "740ce52"
+}

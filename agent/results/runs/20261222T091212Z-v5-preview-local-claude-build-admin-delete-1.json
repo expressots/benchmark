@@ -1,0 +1,52 @@
+{
+  "id": "20261222T091212Z-v5-preview-local-claude-build-admin-delete-1",
+  "task": "build-admin-delete",
+  "family": "build",
+  "framework": {
+    "label": "v5-preview-local",
+    "@expressots/core": "4.5.2",
+    "@expressots/micro": "4.5.2",
+    "@expressots/cli": "4.5.2",
+    "source": "local",
+    "commit": "c682b6a5"
+  },
+  "agent": {
+    "name": "claude",
+    "version": "2.1.355 (Claude Code)",
+    "model": "claude-sonnet-5-5"
+  },
+  "sandboxed": true,
+  "startedAt": "20261222T091212Z",
+  "pass": true,
+  "compiles": true,
+  "checks": [
+    {
+      "mode": "dev",
+      "pass": true
+    },
+    {
+      "mode": "build",
+      "pass": true
+    }
+  ],
+  "agentExit": 0,
+  "timedOut": false,
+  "durationMs": 40933,
+  "turns": 8,
+  "tokens": {
+    "input": 16,
+    "output": 3965,
+    "cacheRead": 209343,
+    "cacheWrite": 18431
+  },
+  "costUsd": 0.13434030000000002,
+  "filesChanged": [
+    "src/app.ts",
+    "src/auth/token.authenticator.ts",
+    "src/health/health.controller.ts",
+    "src/health/health.module.ts",
+    "src/users/user.controller.ts",
+    "src/users/user.service.ts"
+  ],
+  "harness": "740ce52"
+}

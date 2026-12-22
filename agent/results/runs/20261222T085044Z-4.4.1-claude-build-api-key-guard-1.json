@@ -1,0 +1,46 @@
+{
+  "id": "20261222T085044Z-4.4.1-claude-build-api-key-guard-1",
+  "task": "build-api-key-guard",
+  "family": "build",
+  "framework": {
+    "label": "4.4.1",
+    "core": "4.4.1",
+    "adapter": "4.4.1",
+    "cli": "4.4.1",
+    "source": "npm"
+  },
+  "agent": {
+    "name": "claude",
+    "version": "2.1.355 (Claude Code)",
+    "model": "claude-sonnet-5-5"
+  },
+  "sandboxed": true,
+  "startedAt": "20261222T085044Z",
+  "pass": true,
+  "compiles": true,
+  "checks": [
+    {
+      "mode": "dev",
+      "pass": true
+    },
+    {
+      "mode": "build",
+      "pass": true
+    }
+  ],
+  "agentExit": 0,
+  "timedOut": false,
+  "durationMs": 45932,
+  "turns": 9,
+  "tokens": {
+    "input": 16,
+    "output": 3152,
+    "cacheRead": 194953,
+    "cacheWrite": 16620
+  },
+  "costUsd": 0.1175273,
+  "filesChanged": [
+    "src/users/user.controller.ts"
+  ],
+  "harness": "740ce52"
+}

@@ -1,0 +1,47 @@
+{
+  "id": "20261222T085556Z-express-5.2-claude-build-audit-log-1",
+  "task": "build-audit-log",
+  "family": "build",
+  "framework": {
+    "label": "express-5.2",
+    "express": "5.2.1",
+    "source": "baseline"
+  },
+  "agent": {
+    "name": "claude",
+    "version": "2.1.355 (Claude Code)",
+    "model": "claude-sonnet-5-5"
+  },
+  "sandboxed": true,
+  "startedAt": "20261222T085556Z",
+  "pass": true,
+  "compiles": true,
+  "checks": [
+    {
+      "mode": "dev",
+      "pass": true
+    },
+    {
+      "mode": "build",
+      "pass": true
+    }
+  ],
+  "agentExit": 0,
+  "timedOut": false,
+  "durationMs": 14934,
+  "turns": 3,
+  "tokens": {
+    "input": 6,
+    "output": 1261,
+    "cacheRead": 59359,
+    "cacheWrite": 10995
+  },
+  "costUsd": 0.0625379,
+  "filesChanged": [
+    "src/app.ts",
+    "src/audit/audit.router.ts",
+    "src/audit/audit.service.ts",
+    "src/users/user.router.ts"
+  ],
+  "harness": "740ce52"
+}
