@@ -53,13 +53,15 @@ if (sandbox && sh("bwrap", ["--version"]).status !== 0) {
 
 const tasks = loadTasks(values.task);
 const runs = Number(values.runs);
-const frameworks = values.framework.split(",").map((label) => prepareFramework(label, values.repo));
+// A dry run records nothing: it is for checking the tasks themselves.
+const record = !values["dry-run"];
+const frameworks = values.framework
+    .split(",")
+    .map((label) => prepareFramework(label, { repo: values.repo, allowDirty: !record }));
 const harnessCommit =
     sh("git", ["rev-parse", "--short", "HEAD"], { cwd: import.meta.dirname }).stdout.trim() || "uncommitted";
 const agentVersion = agent.version();
 
-// A dry run records nothing: it is for checking the tasks themselves.
-const record = !values["dry-run"];
 let failures = 0;
 
 for (const framework of frameworks) {
@@ -107,6 +109,7 @@ for (const framework of frameworks) {
                     turns: outcome.turns,
                     tokens: outcome.tokens,
                     costUsd: outcome.costUsd,
+                    trace: outcome.trace,
                     filesChanged: changed.filter((file) => !file.startsWith("dist/")),
                     harness: harnessCommit,
                 });

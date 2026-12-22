@@ -55,7 +55,9 @@ The command exits with status 0 when that holds.
 
 ## Frameworks
 
-[`frameworks/frameworks.json`](frameworks/frameworks.json) names the versions that can be measured. A published version is installed from npm. A version that is not published yet is packed from a built checkout of the monorepo, with `--repo`; its runs record the commit they were built from.
+[`frameworks/frameworks.json`](frameworks/frameworks.json) names the versions that can be measured. A published version is installed from npm. A version that is not published yet is built and packed from a checkout of the monorepo, with `--repo`; its runs record the commit they were built from.
+
+A published version is installed once and reused. A local one is reused only while the checkout stays at the commit it was installed from, and is built, packed and installed again when that changes (run `pnpm install` in the checkout first if its dependencies changed too). A checkout with uncommitted changes is refused, because no commit names what would be measured. `--dry-run` accepts one, and installs it every time.
 
 A framework can also be a design **prototype** from [`prototypes/`](prototypes), built and packed from there: the three v5 prototypes compared for decision D1 are. Such an entry names its own starting project (`base`, a folder of `agent/`) and the folder of each task's known fix for it (`solution`, for example `solution.v5-functional`). A task with no such folder is skipped for that framework, so the recovery tasks, which plant v4 mistakes, run on v4 only.
 
@@ -91,11 +93,20 @@ It is started with none of the settings, memory or tool servers of the person ru
 One JSON file per run in `results/runs/`. `node agent/harness/report.ts` summarises them into `results/summary.md`.
 
 - **Passed:** the project compiles and the hidden check passes in every mode the task names.
-- **Turns:** model turns, as the agent counts them.
+- **Turns:** as the agent counts them. Claude Code counts each tool call and the final answer, so two calls made in one answer are two turns.
 - **Tokens:** everything the model read and wrote, cached input included. Output tokens are listed separately.
 - **Time and cost:** as the agent reports them.
 
-What the agent printed is kept in `.cache/transcripts/` on the machine that ran it and is not committed: it can contain paths and account details.
+A run of Claude Code also has a `trace`, which says what the agent did on the way:
+
+- `trace.calls`: each tool call in order, with the tool, a summary of its input (the file path, the pattern, or the command, at most 200 characters), the size of its result in characters, whether it failed, and the request to the model it came from.
+- `trace.requests`: the tokens of each request to the model, in order.
+
+The report turns it into a table of tool calls by task and framework. Runs recorded before the trace existed are left out of that table. Codex runs have no trace.
+
+A trace holds no file contents and no tool output. In commands, the bodies of here-documents, the values of `NAME=value` assignments, and anything that looks like a token or a password are replaced by `…`. That is done by pattern, so look over new results before publishing them.
+
+What the agent printed is kept in `.cache/transcripts/` on the machine that ran it and is not committed: it can contain paths, account details and everything the agent read.
 
 ## Limits
 

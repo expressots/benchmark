@@ -31,7 +31,7 @@ node agent/harness/report.ts
 node http/run.ts --framework 4.3.1
 ```
 
-To measure a version of ExpressoTS that is not published yet, point the harness at a built checkout of the monorepo:
+To measure a version of ExpressoTS that is not published yet, point the harness at a checkout of the monorepo, with its dependencies installed and no uncommitted changes:
 
 ```sh
 node agent/harness/run.ts --framework 4.4.0-local --repo ../expressots --agent claude

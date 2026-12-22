@@ -73,24 +73,83 @@ function packPrototype(name: string, into: string): string {
     return path.join(into, packed);
 }
 
+interface Checkout {
+    /** The checkout's real path, as its pack script sees it. */
+    repo: string;
+    commit: string;
+    /** It has changes that are not committed, so the commit does not name its code. */
+    dirty: boolean;
+}
+
+function readCheckout(repo: string): Checkout {
+    return {
+        repo,
+        commit: must("git", ["rev-parse", "HEAD"], { cwd: repo }).stdout.trim(),
+        dirty: must("git", ["status", "--porcelain"], { cwd: repo }).stdout.trim() !== "",
+    };
+}
+
+/** Whether a local install was made from what the checkout is at now. */
+function installedFrom(dir: string, checkout: Checkout): boolean {
+    const stamp = readJson<{ commit?: string; dirty?: boolean }>(path.join(dir, "installed.json"));
+    if (checkout.dirty || stamp.dirty || stamp.commit !== checkout.commit) return false;
+    // The manifest refers to tarballs in the checkout. Packing it again, for
+    // another label or by hand, removes the earlier ones.
+    const { dependencies, devDependencies } = readJson<Record<string, Record<string, string> | undefined>>(
+        path.join(dir, "package.json"),
+    );
+    const packs = path.join(checkout.repo, ".local-packs") + path.sep;
+    return Object.values({ ...dependencies, ...devDependencies })
+        .filter((spec) => spec.startsWith("file:"))
+        .map((spec) => spec.slice("file:".length))
+        .every((tarball) => tarball.startsWith(packs) && fs.existsSync(tarball));
+}
+
 /**
  * Make sure a framework is installed and return where.
  *
+ * A published version is installed once. A `local` one is installed again
+ * whenever its checkout is at another commit than the install was made from.
+ *
  * @param label - A key of frameworks/frameworks.json.
- * @param repo - For a `local` framework: the checkout of the monorepo,
- *   already built. Its packages are packed and installed from the tarballs.
+ * @param options.repo - For a `local` framework: the checkout of the
+ *   monorepo. It is built and packed, and installed from the tarballs.
+ * @param options.allowDirty - Accept a checkout with uncommitted changes. It
+ *   is then installed every time, as no commit says what is in it.
+ * @param options.cache - Where installs are kept.
  */
-export function prepareFramework(label: string, repo?: string): Framework {
+export function prepareFramework(
+    label: string,
+    options: { repo?: string; allowDirty?: boolean; cache?: string } = {},
+): Framework {
+    const cache = options.cache ?? CACHE;
     const entries = readJson<Record<string, FrameworkEntry>>(path.join(ROOT, "frameworks", "frameworks.json"));
     const entry = entries[label];
     if (!entry) {
         throw new Error(`Unknown framework "${label}". Known: ${Object.keys(entries).join(", ")}`);
     }
-    const dir = path.join(CACHE, "frameworks", label);
+    const dir = path.join(cache, "frameworks", label);
     const stamp = path.join(dir, "installed.json");
     const guidanceFile = path.join(ROOT, "frameworks", entry.guidance);
     const base = path.join(ROOT, entry.base ?? "base");
-    const packs = path.join(CACHE, "packs", label);
+    const packs = path.join(cache, "packs", label);
+
+    let checkout: Checkout | undefined;
+    if (entry.source === "local") {
+        if (!options.repo) {
+            throw new Error(`Framework "${label}" is packed from a checkout: pass --repo <path to expressots>.`);
+        }
+        checkout = readCheckout(fs.realpathSync(options.repo));
+        if (checkout.dirty && !options.allowDirty) {
+            throw new Error(
+                `${checkout.repo} has changes that are not committed. A run records the commit it measured: ` +
+                    "commit or stash them first, or use --dry-run, which records nothing.",
+            );
+        }
+        if (!fs.existsSync(stamp) || !installedFrom(dir, checkout)) {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    }
 
     if (!fs.existsSync(stamp)) {
         fs.mkdirSync(dir, { recursive: true });
@@ -112,16 +171,22 @@ export function prepareFramework(label: string, repo?: string): Framework {
             must("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund"], { cwd: dir });
             commit = sh("git", ["rev-parse", "--short", "HEAD"], { cwd: ROOT }).stdout.trim();
         } else {
-            if (!repo) {
-                throw new Error(`Framework "${label}" is packed from a checkout: pass --repo <path to expressots>.`);
-            }
+            const { repo, commit: head, dirty } = checkout!;
             // Any version satisfies the manifest: the monorepo's own script
             // then points every @expressots package at a tarball it packs,
             // pins the transitive ones, and installs.
             fs.writeFileSync(path.join(dir, "package.json"), manifest.replaceAll("__FRAMEWORK__", "*"));
-            console.log(`Packing ExpressoTS from ${repo} and installing it...`);
+            // Its packages are packed as they were last built, which may have
+            // been at another commit.
+            console.log(`Building ExpressoTS at ${head.slice(0, 7)}${dirty ? " with uncommitted changes" : ""} in ${repo}...`);
+            must("pnpm", ["build"], { cwd: repo });
+            console.log("Packing and installing it...");
             must("node", [path.join(repo, "scripts", "pack-local.mjs"), "--link", dir, "--pm", "npm"], { cwd: repo });
-            commit = sh("git", ["rev-parse", "--short", "HEAD"], { cwd: repo }).stdout.trim();
+            const after = readCheckout(repo);
+            if (after.commit !== head || after.dirty !== dirty) {
+                throw new Error(`${repo} changed while it was being built and packed. Run again.`);
+            }
+            commit = head;
         }
 
         if (entry.source === "baseline") {
@@ -154,7 +219,7 @@ export function prepareFramework(label: string, repo?: string): Framework {
                 }
                 versions[name] = installedVersion(dir, name);
             }
-            writeJson(stamp, { ...versions, source: entry.source, commit });
+            writeJson(stamp, { ...versions, source: entry.source, commit, dirty: checkout?.dirty || undefined });
         } else {
             for (const name of FRAMEWORK_PACKAGES) {
                 if (!fs.existsSync(path.join(dir, "node_modules", name))) {
@@ -167,16 +232,13 @@ export function prepareFramework(label: string, repo?: string): Framework {
                 cli: installedVersion(dir, "@expressots/cli"),
                 source: entry.source,
                 commit,
+                dirty: checkout?.dirty || undefined,
             });
         }
     }
 
     const readable =
-        entry.source === "local" && repo
-            ? [path.join(repo, ".local-packs")]
-            : entry.source === "prototype"
-              ? [packs]
-              : [];
+        checkout ? [path.join(checkout.repo, ".local-packs")] : entry.source === "prototype" ? [packs] : [];
     return {
         label,
         dir,

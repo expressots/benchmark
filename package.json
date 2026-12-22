@@ -10,6 +10,7 @@
     },
     "scripts": {
         "agent": "node agent/harness/run.ts",
+        "agent:test": "node --test 'agent/harness/test/*.test.ts'",
         "agent:report": "node agent/harness/report.ts",
         "http": "node http/run.ts",
         "http:report": "node http/report.ts"
