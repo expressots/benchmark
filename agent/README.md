@@ -55,7 +55,9 @@ The command exits with status 0 when that holds.
 
 ## Frameworks
 
-[`frameworks/frameworks.json`](frameworks/frameworks.json) names the versions that can be measured. A published version is installed from npm. A version that is not published yet is packed from a built checkout of the monorepo, with `--repo`; its runs record the commit they were built from.
+[`frameworks/frameworks.json`](frameworks/frameworks.json) names the versions that can be measured. A published version is installed from npm. A version that is not published yet is built and packed from a checkout of the monorepo, with `--repo`; its runs record the commit they were built from.
+
+A published version is installed once and reused. A local one is reused only while the checkout stays at the commit it was installed from, and is built, packed and installed again when that changes (run `pnpm install` in the checkout first if its dependencies changed too). A checkout with uncommitted changes is refused, because no commit names what would be measured. `--dry-run` accepts one, and installs it every time.
 
 A framework can also be a design **prototype** from [`prototypes/`](prototypes), built and packed from there: the three v5 prototypes compared for decision D1 are. Such an entry names its own starting project (`base`, a folder of `agent/`) and the folder of each task's known fix for it (`solution`, for example `solution.v5-functional`). A task with no such folder is skipped for that framework, so the recovery tasks, which plant v4 mistakes, run on v4 only.
 
