@@ -12,7 +12,11 @@ export interface FrameworkEntry {
      * at the versions its starting project pins, for comparison.
      */
     source: "npm" | "local" | "prototype" | "baseline";
-    /** For a baseline: the packages that make up the framework, recorded with their versions. */
+    /**
+     * The packages that make up the framework, recorded with their versions:
+     * for a baseline, and for a local build that is not v4's set (the v5
+     * preview has no adapter-express).
+     */
     packages?: string[];
     /**
      * How `dev` mode starts the project, from the workspace. Defaults to
@@ -142,6 +146,15 @@ export function prepareFramework(label: string, repo?: string): Framework {
                 source: entry.source,
                 commit,
             });
+        } else if (entry.packages) {
+            const versions: Record<string, string> = {};
+            for (const name of entry.packages) {
+                if (!fs.existsSync(path.join(dir, "node_modules", name))) {
+                    throw new Error(`${name} is missing after the install of "${label}".`);
+                }
+                versions[name] = installedVersion(dir, name);
+            }
+            writeJson(stamp, { ...versions, source: entry.source, commit });
         } else {
             for (const name of FRAMEWORK_PACKAGES) {
                 if (!fs.existsSync(path.join(dir, "node_modules", name))) {

@@ -59,6 +59,12 @@ The command exits with status 0 when that holds.
 
 A framework can also be a design **prototype** from [`prototypes/`](prototypes), built and packed from there: the three v5 prototypes compared for decision D1 are. Such an entry names its own starting project (`base`, a folder of `agent/`) and the folder of each task's known fix for it (`solution`, for example `solution.v5-functional`). A task with no such folder is skipped for that framework, so the recovery tasks, which plant v4 mistakes, run on v4 only.
 
+`v5-preview-local` is the v5 preview as it ships in 4.6: `@expressots/core/next` with v4's names, packed from a checkout with `--repo`. Its starting project is [`base-v5-preview`](base-v5-preview): the same users API as every other base, with `npm run check` and `npm run inspect`. Its guidance, [`AGENTS.v5-preview.md`](frameworks/AGENTS.v5-preview.md), is the `AGENTS.md` that `expressots new --preview` writes, changed only where it describes the template's own files and deny-by-default guards. A local entry lists its `packages` when they are not v4's set.
+
+```bash
+node agent/harness/run.ts --framework v5-preview-local --repo ../expressots --agent reference --dry-run
+```
+
 ## Agents
 
 | `--agent` | What runs |
