@@ -17,8 +17,13 @@ export function writeScripts(manifest: string, scripts: Record<string, string>):
     fs.writeFileSync(manifest, JSON.stringify(content, null, indent) + "\n");
 }
 
-export function createWorkspace(framework: Framework, task: Task, runId: string): string {
-    const dir = path.join(CACHE, "runs", runId);
+export function createWorkspace(
+    framework: Framework,
+    task: Task,
+    runId: string,
+    root = path.join(CACHE, "runs"),
+): string {
+    const dir = path.join(root, runId);
     fs.mkdirSync(dir, { recursive: true });
 
     overlay(framework.base, dir);
@@ -41,10 +46,17 @@ export function createWorkspace(framework: Framework, task: Task, runId: string)
     return dir;
 }
 
+/** Settings an agent may write, which a project's .gitignore hides from git. */
+const IGNORED_SETTINGS = [".env", ".dev.vars"];
+
 /** Paths the agent changed, added or removed, relative to the workspace. */
 export function changedFiles(dir: string): string[] {
     must("git", ["add", "-A"], { cwd: dir });
-    return must("git", ["diff", "--cached", "--name-only", "HEAD"], { cwd: dir })
-        .stdout.split("\n")
-        .filter(Boolean);
+    const changed = must("git", ["diff", "--cached", "--name-only", "HEAD"], { cwd: dir });
+    const ignored = must(
+        "git",
+        ["ls-files", "--others", "--ignored", "--exclude-standard", "--", ...IGNORED_SETTINGS],
+        { cwd: dir },
+    );
+    return (changed.stdout + ignored.stdout).split("\n").filter(Boolean).sort();
 }
