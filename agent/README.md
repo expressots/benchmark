@@ -61,7 +61,7 @@ A published version is installed once and reused. A local one is reused only whi
 
 A framework can also be a design **prototype** from [`prototypes/`](prototypes), built and packed from there: the three v5 prototypes compared for decision D1 are. Such an entry names its own starting project (`base`, a folder of `agent/`) and the folder of each task's known fix for it (`solution`, for example `solution.v5-functional`). A task with no such folder is skipped for that framework, so the recovery tasks, which plant v4 mistakes, run on v4 only.
 
-`v5-preview-local` is the v5 preview as it ships in 4.6: `@expressots/core/next` with v4's names, packed from a checkout with `--repo`. Its starting project is [`base-v5-preview`](base-v5-preview): the same users API as every other base, with `npm run check` and `npm run inspect`. Its guidance, [`AGENTS.v5-preview.before-4.6.0.md`](frameworks/AGENTS.v5-preview.before-4.6.0.md), is the text the runs of 22 December 2026 had, from before the release. It is kept for them; do not use this entry for new measurements. A local entry lists its `packages` when they are not v4's set.
+`v5-preview-local` is the v5 preview as it ships in 4.6: `@expressots/core/next` with v4's names, packed from a checkout with `--repo`. Its starting project is [`base-v5-preview`](base-v5-preview): the same users API as every other base, with `npm run check` and `npm run inspect`. Its guidance, [`AGENTS.v5-preview.before-4.6.0.md`](frameworks/AGENTS.v5-preview.before-4.6.0.md), is the text the runs of 22 December 2026 had, from before the release. It is kept for them; do not use this entry for new measurements. It shares the starting project, so the [`.gitignore` added since](#runs-from-before-the-gitignore) holds for it too: a new run of this entry is not comparable with those of 22 December. A local entry lists its `packages` when they are not v4's set.
 
 ```bash
 node agent/harness/run.ts --framework v5-preview-local --repo ../expressots --agent reference --dry-run
@@ -105,8 +105,21 @@ node agent/harness/report.ts
 - **Order.** In a round, the frameworks run a task one after the other before the next task begins, so what is compared is minutes apart. Which framework goes first moves on by one with each task and each round. What drifts during the session therefore falls on all of them alike.
 - **After a stop,** give the same command again. It counts the runs of the series in `results/runs/` and goes on with the rest. A run you interrupt is not recorded and is done again. If the agent itself ends with an error, such as a used-up limit, the command stops and does not record that run.
 - **What must stay the same in a series:** the agent, its version, the model, the sandbox and the installed framework. The command refuses to go on when one of them changed. `DISABLE_AUTOUPDATER=1` keeps Claude Code from updating itself between two runs. Do not change a guidance file or a starting project during a series either: that is not detected.
-- **Disk.** Every run leaves its workspace, about 200 MB, in `agent/.cache/runs/`: 15 GB for 75 runs. Nothing reads them afterwards.
-- **The model is pinned** with its full name. An alias such as `sonnet` may name a newer model from one day to the next, and then two halves of a series would measure two models. `claude-sonnet-5-5` is the model of the recorded v5 and Express runs, so the cost below and v5's distance to Express (1.55 times the turns) are its figures.
+- **Disk.** Every run leaves its workspace, about 160 MB, in `agent/.cache/runs/`: 12 GB for 75 runs. Nothing reads them afterwards.
+- **The model is pinned** with its full name. An alias such as `sonnet` may name a newer model from one day to the next, and then two halves of a series would measure two models. `claude-sonnet-5-5` is the model of the recorded v5 and Express runs, so the cost below comes from it too.
+
+### Runs from before the `.gitignore`
+
+`base-v5-preview` had no `.gitignore` until 23 December 2026. It now has the one of the 4.6.0 template. Without it, all of `node_modules` (about 14,500 files) was committed in each v5 workspace, and a search that respects `.gitignore` went through it. The other starting projects have one.
+
+- **Runs of any v5 preview entry from before it are not comparable with later ones.** Those are the 15 runs of `v5-preview-local` of 22 December 2026. They stay as recorded.
+- **The ratio to Express (1.55 times the turns, 1.76 times the tokens) rests on those runs.** Run Express again, in one series with the v5 preview, before quoting a new one. The cheapest way is to add it to the first series, before its first run, where it shares the baseline's runs:
+
+    ```sh
+    F=v5-preview-4.6.0,v5-preview-4.6.0-t1,v5-preview-4.6.0-t2,express-5.2
+    ```
+
+    The 15 Express runs of 22 December cost $1.23, so five rounds add about $2.
 
 ### What it costs
 
@@ -120,7 +133,7 @@ The 15 recorded runs of the v5 preview (22 December 2026, `claude-sonnet-5-5`) c
 | `build-orders` | $0.126 |
 | `build-update-endpoint` | $0.097 |
 
-Five rounds are therefore $2.86 for each framework. The guidance of 4.6.0 is 4 KB longer than the one of those runs, which adds less than $0.01 to a run, so expect about **$3 for each framework: $9 for the baseline, T1 and T2** (75 runs, about an hour), and $15 for the baseline and all four. Single runs of one task differed by up to 25% in cost.
+Five rounds are therefore $2.86 for each framework. The guidance of 4.6.0 is 4 KB longer than the one of those runs, which adds less than $0.01 to a run, so expect about **$3 for each framework: $9 for the baseline, T1 and T2** (75 runs, about an hour), and $18 for all four variants, in two series that each have a baseline. Single runs of one task differed by up to 25% in cost. Those runs are from before the `.gitignore`, so take this as an estimate; it was not measured on the present starting project.
 
 ### The rule
 
