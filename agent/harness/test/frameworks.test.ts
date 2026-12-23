@@ -8,8 +8,9 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { test } from "node:test";
-import { prepareFramework } from "../frameworks.ts";
-import { must, readJson } from "../lib.ts";
+import { type FrameworkRecords, prepareFramework, readFrameworks, solutionFor } from "../frameworks.ts";
+import { ROOT, must, readJson } from "../lib.ts";
+import { writeScripts } from "../workspace.ts";
 
 const LABEL = "v5-preview-local";
 
@@ -125,4 +126,66 @@ test("a published version is installed once", (t) => {
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, "installed.json"), JSON.stringify({ core: "4.5.1", source: "npm" }));
     assert.deepEqual(prepareFramework("4.5.1", { cache }).resolved, { core: "4.5.1", source: "npm" });
+});
+
+/** A cache in which the baseline of the v5 variants looks installed. */
+function withBaseline(t: { after(fn: () => void): void }) {
+    const { cache, ...rest } = setUp(t);
+    const dir = path.join(cache, "frameworks", "v5-preview-4.6.0");
+    const resolved = { "@expressots/core": "4.6.0", "@expressots/micro": "4.6.0", "@expressots/cli": "4.6.0", source: "npm" };
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "installed.json"), JSON.stringify(resolved));
+    return { ...rest, cache, dir, resolved };
+}
+
+test("the variants of 4.6.0 use its install and differ by their one change", (t) => {
+    const { cache, dir, resolved } = withBaseline(t);
+    const baseline = prepareFramework("v5-preview-4.6.0", { cache });
+    assert.deepEqual([baseline.dir, baseline.resolved, baseline.scripts], [dir, resolved, {}]);
+    const guidance = (name: string) => path.join(path.dirname(baseline.guidanceFile), name);
+    assert.deepEqual(prepareFramework("v5-preview-4.6.0-t1", { cache }), {
+        ...baseline,
+        label: "v5-preview-4.6.0-t1",
+        guidanceFile: guidance("AGENTS.v5-preview.t1-example.md"),
+    });
+    assert.deepEqual(prepareFramework("v5-preview-4.6.0-t2", { cache }), {
+        ...baseline,
+        label: "v5-preview-4.6.0-t2",
+        guidanceFile: guidance("AGENTS.v5-preview.t2-check.md"),
+        scripts: { test: "expressots check && jest --runInBand" },
+    });
+});
+
+test("a variant from a branch has its own install, and its baseline's fixes where it has none", (t) => {
+    const { cache, repo, commit } = withBaseline(t);
+    const head = commit("4.7.0");
+    const records: FrameworkRecords = {
+        ...readFrameworks(),
+        branch: { variantOf: "v5-preview-4.6.0", source: "local", solution: "solution.branch" },
+        nested: { variantOf: "branch" },
+    };
+    const branch = prepareFramework("branch", { cache, repo, records });
+    assert.equal(branch.dir, path.join(cache, "frameworks", "branch"));
+    assert.deepEqual([branch.resolved.commit, branch.resolved["@expressots/core"]], [head, "4.7.0"]);
+
+    const task = { dir: path.join(cache, "task") };
+    const folder = (name: string) => path.join(task.dir, name);
+    assert.equal(solutionFor(branch, task), undefined);
+    fs.mkdirSync(folder("solution.v5-preview"), { recursive: true });
+    assert.equal(solutionFor(branch, task), folder("solution.v5-preview"));
+    fs.mkdirSync(folder("solution.branch"));
+    assert.equal(solutionFor(branch, task), folder("solution.branch"));
+
+    assert.throws(() => prepareFramework("branch", { cache, records }), /--repo/);
+    assert.throws(() => prepareFramework("nested", { cache, records }), /not an entry with a source of its own/);
+});
+
+test("a script is changed in place, and nothing else in the manifest", (t) => {
+    const { cache } = setUp(t);
+    fs.mkdirSync(cache, { recursive: true });
+    const manifest = path.join(cache, "package.json");
+    const before = fs.readFileSync(path.join(ROOT, "base-v5-preview", "package.json"), "utf-8");
+    fs.writeFileSync(manifest, before);
+    writeScripts(manifest, { test: "expressots check && jest --runInBand" });
+    assert.equal(fs.readFileSync(manifest, "utf-8"), before.replace('"jest --runInBand"', '"expressots check && jest --runInBand"'));
 });

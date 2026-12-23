@@ -123,6 +123,22 @@ async function checkInMode(workspace: string, task: Task, mode: "dev" | "build",
     }
 }
 
+/**
+ * Run the project's own `npm test` on a finished project, and return why it
+ * fails, or undefined when it passes. First as an agent runs it, which knows
+ * the names in the task's `env` and not their values, then with the values.
+ */
+export function npmTest(workspace: string, task: Task): string | undefined {
+    const unset = Object.fromEntries(Object.keys(task.env ?? {}).map((name) => [name, undefined]));
+    const ways: Array<{ name: string; env: Record<string, string | undefined> }> = [{ name: "npm test", env: unset }];
+    if (task.env) ways.push({ name: "npm test with the task's env", env: task.env });
+    for (const { name, env } of ways) {
+        const done = sh("npm", ["test"], { cwd: workspace, env, timeoutMs: 180_000 });
+        if (done.status !== 0) return `${name} exited ${done.status}: ${(done.stdout + done.stderr).trim().slice(-600)}`;
+    }
+    return undefined;
+}
+
 export async function score(workspace: string, task: Task, framework: Pick<Framework, "dev">): Promise<Score> {
     const compiled = sh(bin(workspace, "tsc"), ["--noEmit", "-p", "tsconfig.json"], { cwd: workspace, timeoutMs: 180_000 });
     const checks: CheckResult[] = [];

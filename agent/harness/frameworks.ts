@@ -33,7 +33,22 @@ export interface FrameworkEntry {
     solution?: string;
     /** The AGENTS.md the project ships with. */
     guidance: string;
+    /**
+     * npm scripts that differ from the starting project's, by name. They are
+     * written into each workspace's package.json, not into the install.
+     */
+    scripts?: Record<string, string>;
 }
+
+/**
+ * An entry as frameworks.json holds it. With `variantOf` it names another
+ * entry, its baseline, and gives only what differs from it.
+ */
+export type FrameworkRecord = FrameworkEntry | (Partial<FrameworkEntry> & { variantOf: string });
+export type FrameworkRecords = Record<string, FrameworkRecord>;
+
+/** What decides the install. A variant that gives none of these uses its baseline's. */
+const INSTALL_FIELDS = ["source", "version", "base", "packages", "prototype"] as const;
 
 export interface Framework {
     label: string;
@@ -41,9 +56,14 @@ export interface Framework {
     dir: string;
     /** The starting project copied into every workspace. */
     base: string;
-    /** The folder of each task's known fix for this framework. */
-    solution: string;
+    /**
+     * The folders a task's known fix for this framework is looked for in, in
+     * order: a variant's own, then its baseline's.
+     */
+    solutions: string[];
     guidanceFile: string;
+    /** npm scripts written over the starting project's. */
+    scripts: Record<string, string>;
     /** How `dev` mode starts the project, from the workspace. */
     dev: string[];
     /** Paths outside the install that its manifest refers to: packed tarballs. */
@@ -61,6 +81,40 @@ const FRAMEWORK_PACKAGES = [
 
 function installedVersion(dir: string, name: string): string {
     return readJson<{ version: string }>(path.join(dir, "node_modules", name, "package.json")).version;
+}
+
+export function readFrameworks(): FrameworkRecords {
+    return readJson<FrameworkRecords>(path.join(ROOT, "frameworks", "frameworks.json"));
+}
+
+/** An entry with what it takes from its baseline filled in. */
+export function resolveEntry(
+    label: string,
+    records: FrameworkRecords,
+): { entry: FrameworkEntry; installLabel: string; solutions: string[] } {
+    const record = records[label];
+    if (!record) {
+        throw new Error(`Unknown framework "${label}". Known: ${Object.keys(records).join(", ")}`);
+    }
+    if (!("variantOf" in record)) {
+        return { entry: record, installLabel: label, solutions: [record.solution ?? "solution"] };
+    }
+    const { variantOf, ...own } = record;
+    const baseline = records[variantOf];
+    if (!baseline || "variantOf" in baseline) {
+        throw new Error(`"${label}" is a variant of "${variantOf}", which is not an entry with a source of its own.`);
+    }
+    const entry: FrameworkEntry = { ...baseline, ...own };
+    return {
+        entry,
+        installLabel: INSTALL_FIELDS.some((field) => field in own) ? label : variantOf,
+        solutions: [...new Set([entry.solution ?? "solution", baseline.solution ?? "solution"])],
+    };
+}
+
+/** The folder of a task's known fix for a framework, or undefined without one. */
+export function solutionFor(framework: Pick<Framework, "solutions">, task: { dir: string }): string | undefined {
+    return framework.solutions.map((name) => path.join(task.dir, name)).find((dir) => fs.existsSync(dir));
 }
 
 /** Build a prototype and pack it. Returns the tarball. */
@@ -110,6 +164,8 @@ function installedFrom(dir: string, checkout: Checkout): boolean {
  *
  * A published version is installed once. A `local` one is installed again
  * whenever its checkout is at another commit than the install was made from.
+ * A variant that changes only guidance or scripts uses its baseline's install,
+ * so that both have the same dependency tree.
  *
  * @param label - A key of frameworks/frameworks.json.
  * @param options.repo - For a `local` framework: the checkout of the
@@ -117,22 +173,19 @@ function installedFrom(dir: string, checkout: Checkout): boolean {
  * @param options.allowDirty - Accept a checkout with uncommitted changes. It
  *   is then installed every time, as no commit says what is in it.
  * @param options.cache - Where installs are kept.
+ * @param options.records - The entries, when not those of frameworks.json.
  */
 export function prepareFramework(
     label: string,
-    options: { repo?: string; allowDirty?: boolean; cache?: string } = {},
+    options: { repo?: string; allowDirty?: boolean; cache?: string; records?: FrameworkRecords } = {},
 ): Framework {
     const cache = options.cache ?? CACHE;
-    const entries = readJson<Record<string, FrameworkEntry>>(path.join(ROOT, "frameworks", "frameworks.json"));
-    const entry = entries[label];
-    if (!entry) {
-        throw new Error(`Unknown framework "${label}". Known: ${Object.keys(entries).join(", ")}`);
-    }
-    const dir = path.join(cache, "frameworks", label);
+    const { entry, installLabel, solutions } = resolveEntry(label, options.records ?? readFrameworks());
+    const dir = path.join(cache, "frameworks", installLabel);
     const stamp = path.join(dir, "installed.json");
     const guidanceFile = path.join(ROOT, "frameworks", entry.guidance);
     const base = path.join(ROOT, entry.base ?? "base");
-    const packs = path.join(cache, "packs", label);
+    const packs = path.join(cache, "packs", installLabel);
 
     let checkout: Checkout | undefined;
     if (entry.source === "local") {
@@ -243,9 +296,10 @@ export function prepareFramework(
         label,
         dir,
         base,
-        solution: entry.solution ?? "solution",
+        solutions,
         dev: entry.dev ?? ["node_modules/.bin/tsx", "src/main.ts"],
         guidanceFile,
+        scripts: entry.scripts ?? {},
         readable,
         resolved: readJson(stamp),
     };

@@ -2,15 +2,19 @@
 //
 // For each framework, task and repetition: build a fresh workspace, let
 // the agent work in it, then score what it left. One JSON file per run.
+//
+// With --rounds the frameworks take turns instead of running one after the
+// other, and the same command goes on where an earlier one stopped.
 
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { parseArgs } from "node:util";
 import { agents } from "./agents.ts";
-import { prepareFramework } from "./frameworks.ts";
-import { CACHE, RESULTS, sh, writeJson } from "./lib.ts";
-import { score } from "./score.ts";
-import { loadTasks } from "./tasks.ts";
+import { type Framework, prepareFramework, solutionFor } from "./frameworks.ts";
+import { CACHE, RESULTS, readJson, sh, writeJson } from "./lib.ts";
+import { type SeriesRun, remaining, repoFor, schedule, seriesConflict, unusable } from "./rounds.ts";
+import { npmTest, score } from "./score.ts";
+import { type Task, loadTasks } from "./tasks.ts";
 import { changedFiles, createWorkspace } from "./workspace.ts";
 
 const { values } = parseArgs({
@@ -20,131 +24,218 @@ const { values } = parseArgs({
         model: { type: "string" },
         task: { type: "string", default: "all" },
         runs: { type: "string", default: "1" },
-        repo: { type: "string" },
+        rounds: { type: "string" },
+        series: { type: "string" },
+        plan: { type: "boolean", default: false },
+        repo: { type: "string", multiple: true, default: [] },
         timeout: { type: "string", default: "900" },
         "no-sandbox": { type: "boolean", default: false },
         "dry-run": { type: "boolean", default: false },
+        "npm-test": { type: "boolean", default: false },
     },
 });
 
-if (!values.framework) {
-    console.error(
-        "Usage: node agent/harness/run.ts --framework <label>[,<label>] [--agent <name>] [--model <name>] " +
-            "[--task all|<id>[,<id>]] [--runs <n>] [--repo <expressots checkout>] [--timeout <seconds>] " +
-            "[--no-sandbox] [--dry-run]",
-    );
+function refuse(message: string): never {
+    console.error(message);
     process.exit(2);
 }
 
-const agent = agents[values.agent!];
-if (!agent) {
-    console.error(`Unknown agent "${values.agent}". Known: ${Object.keys(agents).join(", ")}`);
-    process.exit(2);
+if (!values.framework) {
+    refuse(
+        "Usage: node agent/harness/run.ts --framework <label>[,<label>] [--agent <name>] [--model <name>] " +
+            "[--task all|<id>[,<id>]] [--runs <n> | --rounds <n> --series <name> [--plan]] " +
+            "[--repo [<label>=]<expressots checkout>]... [--timeout <seconds>] " +
+            "[--no-sandbox] [--dry-run] [--npm-test]",
+    );
 }
+
+const agent = agents[values.agent!];
+if (!agent) refuse(`Unknown agent "${values.agent}". Known: ${Object.keys(agents).join(", ")}`);
 
 const realAgent = agent.name !== "none" && agent.name !== "reference";
 const sandbox = realAgent && !values["no-sandbox"];
 if (sandbox && sh("bwrap", ["--version"]).status !== 0) {
-    console.error(
-        "bubblewrap (bwrap) is not installed. Install it, or pass --no-sandbox to let the agent run unconfined.",
-    );
-    process.exit(2);
+    refuse("bubblewrap (bwrap) is not installed. Install it, or pass --no-sandbox to let the agent run unconfined.");
+}
+if (values["npm-test"] && agent.name !== "reference") {
+    refuse("--npm-test runs `npm test` on the known fixes, so it goes with --agent reference.");
+}
+
+const runs = Number(values.runs);
+const rounds = values.rounds === undefined ? undefined : Number(values.rounds);
+// A dry run records nothing: it is for checking the tasks themselves.
+const record = !values["dry-run"];
+if (rounds !== undefined) {
+    if (!Number.isInteger(rounds) || rounds < 1) refuse("--rounds takes a whole number from 1.");
+    if (record && !/^[\w.-]+$/.test(values.series ?? "")) {
+        refuse("--rounds needs --series <name>: the runs of a series are compared with each other, and counted to go on.");
+    }
+    // An alias such as "sonnet" may name another model halfway through.
+    if (realAgent && !/\d/.test(values.model ?? "")) {
+        refuse("--rounds needs --model with a full name, such as claude-sonnet-5-5, not an alias.");
+    }
+} else if (values.series !== undefined || values.plan) {
+    refuse("--series and --plan go with --rounds.");
 }
 
 const tasks = loadTasks(values.task);
-const runs = Number(values.runs);
-// A dry run records nothing: it is for checking the tasks themselves.
-const record = !values["dry-run"];
 const frameworks = values.framework
     .split(",")
-    .map((label) => prepareFramework(label, { repo: values.repo, allowDirty: !record }));
+    .map((label) => prepareFramework(label, { repo: repoFor(label, values.repo!), allowDirty: !record }));
 const harnessCommit =
     sh("git", ["rev-parse", "--short", "HEAD"], { cwd: import.meta.dirname }).stdout.trim() || "uncommitted";
 const agentVersion = agent.version();
 
+let attempts = 0;
 let failures = 0;
 
-for (const framework of frameworks) {
-    for (const task of tasks) {
-        // A task is written for a framework's style when it has a known fix
-        // for it. The recovery tasks plant v4 mistakes, so they have none for
-        // a prototype.
-        if (!fs.existsSync(path.join(task.dir, framework.solution))) {
-            console.log(`SKIP  ${framework.label}  ${task.id}  (no ${framework.solution}/ for this framework)`);
+/** One run. Returns why it does not count, when --rounds has to stop over it. */
+async function attempt(framework: Framework, task: Task, n: number): Promise<string | undefined> {
+    const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\..*/, "Z");
+    const runId = `${stamp}-${framework.label}-${agent.name}-${task.id}-${n}`;
+    const workspace = createWorkspace(framework, task, runId);
+
+    const outcome = await agent.run({
+        workspace,
+        task,
+        model: values.model,
+        timeoutMs: Number(values.timeout) * 1000,
+        sandbox,
+        readable: framework.readable,
+        solutionDir: solutionFor(framework, task)!,
+    });
+    if (record && outcome.raw) {
+        const transcripts = path.join(CACHE, "transcripts");
+        fs.mkdirSync(transcripts, { recursive: true });
+        fs.writeFileSync(path.join(transcripts, `${runId}.txt`), outcome.raw);
+    }
+    if (rounds !== undefined && realAgent) {
+        const problem = unusable(outcome, values.model!);
+        if (problem) return `${runId}: ${problem}`;
+    }
+
+    const changed = changedFiles(workspace);
+    const result = await score(workspace, task, framework);
+    const tested = values["npm-test"] ? npmTest(workspace, task) : undefined;
+    const pass = result.pass && tested === undefined;
+    attempts++;
+    if (!pass) failures++;
+
+    if (record) {
+        writeJson(path.join(RESULTS, "runs", `${runId}.json`), {
+            id: runId,
+            task: task.id,
+            family: task.family,
+            series: values.series,
+            framework: { label: framework.label, ...framework.resolved },
+            agent: { name: agent.name, version: agentVersion, model: outcome.model ?? values.model },
+            sandboxed: sandbox,
+            startedAt: stamp,
+            pass: result.pass,
+            compiles: result.compiles,
+            checks: result.checks,
+            agentExit: outcome.exitStatus,
+            timedOut: outcome.timedOut,
+            durationMs: outcome.durationMs,
+            turns: outcome.turns,
+            tokens: outcome.tokens,
+            costUsd: outcome.costUsd,
+            trace: outcome.trace,
+            filesChanged: changed.filter((file) => !file.startsWith("dist/")),
+            harness: harnessCommit,
+        });
+    }
+
+    const tokens = outcome.tokens
+        ? `  ${outcome.tokens.input + outcome.tokens.output + outcome.tokens.cacheRead + outcome.tokens.cacheWrite} tokens`
+        : "";
+    const reasons = [
+        ...(result.compiles ? [] : ["does not compile"]),
+        ...result.checks.filter((check) => !check.pass).map((check) => `${check.mode}: ${check.detail}`),
+        ...(tested === undefined ? [] : [tested]),
+    ];
+    console.log(
+        `${pass ? "PASS" : "FAIL"}  ${framework.label}  ${agent.name}  ${task.id}  #${n}` +
+            `${outcome.turns !== undefined ? `  ${outcome.turns} turns` : ""}${tokens}` +
+            `${outcome.durationMs ? `  ${Math.round(outcome.durationMs / 1000)}s` : ""}` +
+            `${pass ? "" : `  (${reasons.join("; ")})`}`,
+    );
+    return undefined;
+}
+
+/** Every framework runs every task once a round, from where the series is. */
+async function runRounds(count: number): Promise<void> {
+    const missing = frameworks.flatMap((framework) =>
+        tasks.filter((task) => !solutionFor(framework, task)).map((task) => `${framework.label} on ${task.id}`),
+    );
+    if (missing.length > 0) refuse(`No known fix, so these cannot run in rounds: ${missing.join(", ")}`);
+
+    const dir = path.join(RESULTS, "runs");
+    const recorded =
+        record && fs.existsSync(dir)
+            ? fs
+                  .readdirSync(dir)
+                  .filter((name) => name.endsWith(".json"))
+                  .map((name) => readJson<SeriesRun>(path.join(dir, name)))
+                  .filter((run) => run.series === values.series)
+            : [];
+    const conflict = seriesConflict(recorded, {
+        agent: agent.name,
+        version: agentVersion,
+        model: values.model,
+        sandboxed: sandbox,
+        frameworks: frameworks.map(({ label, resolved }) => ({ label, ...resolved })),
+    });
+    if (conflict) {
+        refuse(`The series "${values.series}" cannot go on: ${conflict}. Go back to that, or begin a series with another name.`);
+    }
+
+    const slots = schedule(
+        frameworks.map(({ label }) => label),
+        tasks.map(({ id }) => id),
+        count,
+    );
+    const left = remaining(slots, recorded);
+    console.log(`${slots.length - left.length} of ${slots.length} runs are recorded, ${left.length} to do.`);
+    for (const slot of left) {
+        if (values.plan) {
+            console.log(`round ${slot.round}  ${slot.task}  ${slot.framework}`);
             continue;
         }
-        for (let n = 1; n <= runs; n++) {
-            const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\..*/, "Z");
-            const runId = `${stamp}-${framework.label}-${agent.name}-${task.id}-${n}`;
-            const workspace = createWorkspace(framework, task, runId);
-
-            const outcome = await agent.run({
-                workspace,
-                task,
-                model: values.model,
-                timeoutMs: Number(values.timeout) * 1000,
-                sandbox,
-                readable: framework.readable,
-                solution: framework.solution,
-            });
-            const changed = changedFiles(workspace);
-            const result = await score(workspace, task, framework);
-            if (!result.pass) failures++;
-
-            if (record) {
-                writeJson(path.join(RESULTS, "runs", `${runId}.json`), {
-                    id: runId,
-                    task: task.id,
-                    family: task.family,
-                    framework: { label: framework.label, ...framework.resolved },
-                    agent: { name: agent.name, version: agentVersion, model: outcome.model ?? values.model },
-                    sandboxed: sandbox,
-                    startedAt: stamp,
-                    pass: result.pass,
-                    compiles: result.compiles,
-                    checks: result.checks,
-                    agentExit: outcome.exitStatus,
-                    timedOut: outcome.timedOut,
-                    durationMs: outcome.durationMs,
-                    turns: outcome.turns,
-                    tokens: outcome.tokens,
-                    costUsd: outcome.costUsd,
-                    trace: outcome.trace,
-                    filesChanged: changed.filter((file) => !file.startsWith("dist/")),
-                    harness: harnessCommit,
-                });
-                if (outcome.raw) {
-                    const transcripts = path.join(CACHE, "transcripts");
-                    fs.mkdirSync(transcripts, { recursive: true });
-                    fs.writeFileSync(path.join(transcripts, `${runId}.txt`), outcome.raw);
-                }
-            }
-
-            const tokens = outcome.tokens
-                ? `  ${outcome.tokens.input + outcome.tokens.output + outcome.tokens.cacheRead + outcome.tokens.cacheWrite} tokens`
-                : "";
-            const reasons = result.checks
-                .filter((check) => !check.pass)
-                .map((check) => `${check.mode}: ${check.detail}`)
-                .join("; ");
-            const why = result.pass ? "" : `  (${result.compiles ? "" : "does not compile; "}${reasons})`;
-            console.log(
-                `${result.pass ? "PASS" : "FAIL"}  ${framework.label}  ${agent.name}  ${task.id}  #${n}` +
-                    `${outcome.turns !== undefined ? `  ${outcome.turns} turns` : ""}${tokens}` +
-                    `${outcome.durationMs ? `  ${Math.round(outcome.durationMs / 1000)}s` : ""}${why}`,
+        const problem = await attempt(
+            frameworks.find(({ label }) => label === slot.framework)!,
+            tasks.find(({ id }) => id === slot.task)!,
+            slot.round,
+        );
+        if (problem) {
+            console.error(
+                `Stopped, and this run is not recorded. ${problem}.\n` +
+                    "What the agent printed is in agent/.cache/transcripts/. The same command goes on from here.",
             );
+            process.exit(1);
+        }
+    }
+}
+
+if (rounds !== undefined) {
+    await runRounds(rounds);
+    if (values.plan) process.exit(0);
+} else {
+    for (const framework of frameworks) {
+        for (const task of tasks) {
+            // A task is written for a framework's style when it has a known fix
+            // for it. The recovery tasks plant v4 mistakes, so they have none for
+            // a prototype.
+            if (!solutionFor(framework, task)) {
+                console.log(`SKIP  ${framework.label}  ${task.id}  (no ${framework.solutions.join("/ or ")}/ for this framework)`);
+                continue;
+            }
+            for (let n = 1; n <= runs; n++) await attempt(framework, task, n);
         }
     }
 }
 
 // `none` is expected to fail every task and `reference` to pass every
 // task. The exit status says whether that held.
-const attempts =
-    runs *
-    frameworks.reduce(
-        (total, framework) =>
-            total + tasks.filter((task) => fs.existsSync(path.join(task.dir, framework.solution))).length,
-        0,
-    );
 if (agent.name === "none") process.exit(failures === attempts ? 0 : 1);
 if (agent.name === "reference") process.exit(failures === 0 ? 0 : 1);

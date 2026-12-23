@@ -4,14 +4,19 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { readFrameworks } from "./frameworks.ts";
 import { RESULTS, groupBy, median, readJson } from "./lib.ts";
 import { toolTable } from "./tool-table.ts";
 import type { Trace } from "./trace.ts";
+import { variantReport } from "./variants.ts";
 
 interface Run {
     task: string;
     framework: { label: string; core: string; commit?: string };
     agent: { name: string; version: string; model?: string };
+    startedAt: string;
+    /** The series of rounds it belongs to, when it was run with --rounds. */
+    series?: string;
     pass: boolean;
     durationMs: number;
     turns?: number;
@@ -50,6 +55,13 @@ function row(label: string[], group: Run[]): string {
     ].join(" | ")} |`;
 }
 
+/** Each variant's baseline, by label. */
+const baselines = Object.fromEntries(
+    Object.entries(readFrameworks()).flatMap(([label, record]) =>
+        "variantOf" in record ? [[label, record.variantOf]] : [],
+    ),
+);
+
 const lines: string[] = ["# Agent benchmark results", ""];
 if (measured.length === 0) {
     lines.push("No agent runs are recorded yet.");
@@ -73,7 +85,7 @@ if (measured.length === 0) {
                 lines.push(row([task, framework], group));
             }
         }
-        lines.push("", ...toolTable(ofAgent));
+        lines.push("", ...variantReport(ofAgent, baselines), ...toolTable(ofAgent));
     }
     lines.push(
         "Tokens are everything the model read and wrote in the run, cached input included. " +
