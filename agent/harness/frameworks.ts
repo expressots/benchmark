@@ -87,11 +87,17 @@ export function readFrameworks(): FrameworkRecords {
     return readJson<FrameworkRecords>(path.join(ROOT, "frameworks", "frameworks.json"));
 }
 
+interface Resolved {
+    entry: FrameworkEntry;
+    /** Whose install it runs on: its own label, or its baseline's. */
+    installLabel: string;
+    solutions: string[];
+    /** For a variant with an install of its own: the baseline whose versions of other packages it takes. */
+    lockLabel?: string;
+}
+
 /** An entry with what it takes from its baseline filled in. */
-export function resolveEntry(
-    label: string,
-    records: FrameworkRecords,
-): { entry: FrameworkEntry; installLabel: string; solutions: string[] } {
+export function resolveEntry(label: string, records: FrameworkRecords): Resolved {
     const record = records[label];
     if (!record) {
         throw new Error(`Unknown framework "${label}". Known: ${Object.keys(records).join(", ")}`);
@@ -105,11 +111,19 @@ export function resolveEntry(
         throw new Error(`"${label}" is a variant of "${variantOf}", which is not an entry with a source of its own.`);
     }
     const entry: FrameworkEntry = { ...baseline, ...own };
+    const ownInstall = INSTALL_FIELDS.some((field) => field in own);
     return {
         entry,
-        installLabel: INSTALL_FIELDS.some((field) => field in own) ? label : variantOf,
+        installLabel: ownInstall ? label : variantOf,
+        lockLabel: ownInstall ? variantOf : undefined,
         solutions: [...new Set([entry.solution ?? "solution", baseline.solution ?? "solution"])],
     };
+}
+
+/** Labels in the order to install them: a variant may need its baseline's lockfile. */
+export function installOrder(labels: string[], records: FrameworkRecords): string[] {
+    const isVariant = (label: string): boolean => resolveEntry(label, records).lockLabel !== undefined;
+    return [...labels.filter((label) => !isVariant(label)), ...labels.filter(isVariant)];
 }
 
 /** The folder of a task's known fix for a framework, or undefined without one. */
@@ -159,13 +173,34 @@ function installedFrom(dir: string, checkout: Checkout): boolean {
         .every((tarball) => tarball.startsWith(packs) && fs.existsSync(tarball));
 }
 
+/** The versions a lockfile holds of all packages but the framework's own, by their place in node_modules. */
+function otherPackages(lockfile: string): Map<string, string> {
+    const { packages } = readJson<{ packages: Record<string, { version?: string }> }>(lockfile);
+    return new Map(
+        Object.entries(packages)
+            .filter(([place]) => place !== "" && !/(^|\/)node_modules\/@expressots\/[^/]+$/.test(place))
+            .map(([place, { version }]) => [place, version ?? ""]),
+    );
+}
+
+/** Where two lockfiles hold different versions of packages that are not the framework's, a line for each. */
+export function lockDifferences(before: string, after: string): string[] {
+    const [a, b] = [otherPackages(before), otherPackages(after)];
+    return [...new Set([...a.keys(), ...b.keys()])]
+        .filter((place) => a.get(place) !== b.get(place))
+        .sort()
+        .map((place) => `${place}: ${a.get(place) ?? "none"} -> ${b.get(place) ?? "none"}`);
+}
+
 /**
  * Make sure a framework is installed and return where.
  *
  * A published version is installed once. A `local` one is installed again
  * whenever its checkout is at another commit than the install was made from.
  * A variant that changes only guidance or scripts uses its baseline's install,
- * so that both have the same dependency tree.
+ * so that both have the same dependency tree. A variant with an install of its
+ * own starts from its baseline's lockfile, so that a package released between
+ * the two installs is not a second difference.
  *
  * @param label - A key of frameworks/frameworks.json.
  * @param options.repo - For a `local` framework: the checkout of the
@@ -180,12 +215,23 @@ export function prepareFramework(
     options: { repo?: string; allowDirty?: boolean; cache?: string; records?: FrameworkRecords } = {},
 ): Framework {
     const cache = options.cache ?? CACHE;
-    const { entry, installLabel, solutions } = resolveEntry(label, options.records ?? readFrameworks());
+    const { entry, installLabel, solutions, lockLabel } = resolveEntry(label, options.records ?? readFrameworks());
     const dir = path.join(cache, "frameworks", installLabel);
     const stamp = path.join(dir, "installed.json");
     const guidanceFile = path.join(ROOT, "frameworks", entry.guidance);
     const base = path.join(ROOT, entry.base ?? "base");
     const packs = path.join(cache, "packs", installLabel);
+
+    const baselineLock = lockLabel && path.join(cache, "frameworks", lockLabel, "package-lock.json");
+    // The baseline's lockfile as it was when this was installed.
+    const startLock = path.join(dir, "baseline-lock.json");
+    if (baselineLock) {
+        if (!fs.existsSync(baselineLock)) {
+            throw new Error(`"${label}" starts from the lockfile of "${lockLabel}", which is not installed: name both in --framework.`);
+        }
+        const same = fs.existsSync(startLock) && fs.readFileSync(startLock).equals(fs.readFileSync(baselineLock));
+        if (!same) fs.rmSync(dir, { recursive: true, force: true });
+    }
 
     let checkout: Checkout | undefined;
     if (entry.source === "local") {
@@ -207,6 +253,11 @@ export function prepareFramework(
     if (!fs.existsSync(stamp)) {
         fs.mkdirSync(dir, { recursive: true });
         const manifest = fs.readFileSync(path.join(base, "package.json"), "utf-8");
+        const lock = path.join(dir, "package-lock.json");
+        if (baselineLock) {
+            fs.copyFileSync(baselineLock, startLock);
+            fs.copyFileSync(baselineLock, lock);
+        }
         let commit: string | undefined;
 
         if (entry.source === "baseline") {
@@ -240,6 +291,14 @@ export function prepareFramework(
                 throw new Error(`${repo} changed while it was being built and packed. Run again.`);
             }
             commit = head;
+        }
+        if (baselineLock) {
+            const differences = lockDifferences(startLock, lock);
+            console.log(
+                differences.length === 0
+                    ? `${label} has the same versions of all other packages as ${lockLabel}.`
+                    : `WARNING: ${label} and ${lockLabel} differ in other packages too:\n${differences.join("\n")}`,
+            );
         }
 
         if (entry.source === "baseline") {

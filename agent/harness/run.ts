@@ -10,7 +10,14 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { parseArgs } from "node:util";
 import { agents } from "./agents.ts";
-import { type Framework, prepareFramework, solutionFor } from "./frameworks.ts";
+import {
+    type Framework,
+    installOrder,
+    prepareFramework,
+    readFrameworks,
+    resolveEntry,
+    solutionFor,
+} from "./frameworks.ts";
 import { CACHE, RESULTS, readJson, sh, writeJson } from "./lib.ts";
 import { type SeriesRun, remaining, repoFor, schedule, seriesConflict, unusable } from "./rounds.ts";
 import { npmTest, score } from "./score.ts";
@@ -79,9 +86,16 @@ if (rounds !== undefined) {
 }
 
 const tasks = loadTasks(values.task);
-const frameworks = values.framework
-    .split(",")
-    .map((label) => prepareFramework(label, { repo: repoFor(label, values.repo!), allowDirty: !record }));
+const labels = values.framework.split(",");
+const records = readFrameworks();
+const prepared = new Map(
+    installOrder(labels, records).map((label) => {
+        // A variant on its baseline's install is of its baseline's checkout.
+        const repo = repoFor(resolveEntry(label, records).installLabel, values.repo!);
+        return [label, prepareFramework(label, { repo, allowDirty: !record })];
+    }),
+);
+const frameworks = labels.map((label) => prepared.get(label)!);
 const harnessCommit =
     sh("git", ["rev-parse", "--short", "HEAD"], { cwd: import.meta.dirname }).stdout.trim() || "uncommitted";
 const agentVersion = agent.version();
