@@ -69,55 +69,135 @@ node agent/harness/run.ts --framework v5-preview-local --repo ../expressots --ag
 
 `v5-preview-4.6.0` is the released v5 preview from npm, on the same starting project. Its guidance, [`AGENTS.v5-preview.md`](frameworks/AGENTS.v5-preview.md), is the `AGENTS.md` that 4.6.0 ships in `templates/v5-preview`, changed only where it describes the template's own files and deny-by-default guards.
 
-An entry with `variantOf` is a **variant** of another entry, its baseline, and gives only what differs from it. `scripts` changes npm scripts of the starting project. A variant that gives neither `source`, `version`, `base` nor `packages` runs on its baseline's install, so both have the same dependency tree.
+`v5-main` is the v5 preview as it stands on the framework's `main` at commit `eb2a4c351`, 32 commits after 4.6.0, packed from a checkout. Starting project, guidance and known fixes are those of `v5-preview-4.6.0`: `templates/v5-preview` is the same at both commits.
+
+An entry with `variantOf` is a **variant** of another entry, its baseline, and gives only what differs from it. `scripts` changes npm scripts of the starting project. A variant that gives neither `source`, `version`, `base` nor `packages` runs on its baseline's install, and so on its baseline's checkout. A variant with an install of its own starts from its baseline's lockfile, so both get the same versions of all other packages. The harness compares the two lockfiles after the install, and says so or lists what differs. Such a variant needs its baseline in the same command, or installed before.
 
 | Entry | The one change | In the framework |
 | --- | --- | --- |
-| `v5-preview-4.6.0-t1` | The guidance shows one whole route in code, and the prose the code replaces is gone | [#1128](https://github.com/expressots/expressots/pull/1128) |
-| `v5-preview-4.6.0-t2` | `npm test` runs `expressots check` first, and the guidance no longer says to run it after a change | [#1127](https://github.com/expressots/expressots/pull/1127) |
+| `v5-main-t1` | The guidance shows one whole route in code, and the prose the code replaces is gone | [#1128](https://github.com/expressots/expressots/pull/1128) |
+| `v5-main-t2` | `npm test` runs `expressots check` first, and the guidance no longer says to run it after a change | [#1127](https://github.com/expressots/expressots/pull/1127) |
+| `v5-main-t3` | `createApp(..., { authenticate })` also takes a plain function, and the guidance says so | [#1165](https://github.com/expressots/expressots/pull/1165) at `4f31fca91` |
+| `v5-main-t4` | `createApp([UserModule, HealthController])` also takes controllers without a module, and the guidance says so | [#1164](https://github.com/expressots/expressots/pull/1164) at `76812029e` |
 
-The next section measures them.
+**Which to use:** `v5-main` and its four variants to decide on T1 to T4, in the one series of the next section. `v5-preview-4.6.0` to measure the release as people get it from npm, for example beside Express. Its variants `v5-preview-4.6.0-t1` and `-t2` are the same two ideas on the release and need no checkout. They stay for that and are not needed for the series; the example in `v5-preview-4.6.0-t1` is an earlier one, not the text of #1128. Do not compare a `v5-main` entry with a 4.6.0 one: 32 commits lie between them.
 
 ## Measuring a change to the v5 preview
 
-A variant differs from `v5-preview-4.6.0` by one change. Both run in one **series**, and the report compares them within it.
+Four changes, T1 to T4, are measured in one **series** against one baseline, `v5-main`. The report compares each with the baseline within that series.
 
 ### The commands
 
-First, for free, see that the tasks hold for each entry. `none` must fail every task and `reference` must pass every one. This also installs the framework:
+They work in bash and in zsh, pasted one block after the other. Begin in the folder that holds `benchmark` (this repository) and `expressots` (a clone of the framework) side by side. You need Node 22.18 or later, pnpm, and for the paid runs Claude Code, signed in, and [bubblewrap](#what-the-agent-can-see).
+
+**1. Check out the three commits**, each in a git worktree beside the clone. The branch you have checked out in `expressots` stays as it is:
 
 ```sh
-F=v5-preview-4.6.0,v5-preview-4.6.0-t1,v5-preview-4.6.0-t2
-node agent/harness/run.ts --framework $F --task build --agent none --dry-run
-node agent/harness/run.ts --framework $F --task build --agent reference --dry-run --npm-test
+git -C expressots fetch https://github.com/expressots/expressots eb2a4c3512662c5571ba61be7c747ef75bd3a096 4f31fca9143e84e1ffcf95c030350a20c66b9d83 76812029ed5a23cd9f0dd907529ac3d969f08e77
+git -C expressots worktree add --detach ../expressots-v5-main eb2a4c3512662c5571ba61be7c747ef75bd3a096
+git -C expressots worktree add --detach ../expressots-v5-t3 4f31fca9143e84e1ffcf95c030350a20c66b9d83
+git -C expressots worktree add --detach ../expressots-v5-t4 76812029ed5a23cd9f0dd907529ac3d969f08e77
+(cd expressots-v5-main && pnpm install --frozen-lockfile)
+(cd expressots-v5-t3 && pnpm install --frozen-lockfile)
+(cd expressots-v5-t4 && pnpm install --frozen-lockfile)
+```
+
+T1 and T2 change only the template, so they need no checkout: they run on the install of `v5-main`.
+
+**2. Set the names** the later blocks use. In a new terminal, go to `benchmark` and paste the last three lines again:
+
+```sh
+cd benchmark
+export DISABLE_AUTOUPDATER=1
+F=v5-main,v5-main-t1,v5-main-t2,v5-main-t3,v5-main-t4
+REPOS=(--repo v5-main=../expressots-v5-main --repo v5-main-t3=../expressots-v5-t3 --repo v5-main-t4=../expressots-v5-t4)
+```
+
+**3. Check everything, for free.** `none` must fail every task and `reference` must pass every one. The first command also builds and installs the three checkouts, and must say for T3 and T4 that they have the same versions of all other packages as `v5-main`. Allow 20 minutes for the block:
+
+```sh
+node agent/harness/run.ts --framework "$F" "${REPOS[@]}" --task build --agent none --dry-run
+node agent/harness/run.ts --framework "$F" "${REPOS[@]}" --task build --agent reference --dry-run --npm-test
 npm run agent:test
 ```
 
-Then the paid runs, five rounds of the five build tasks. `--plan` lists what is still to do and runs nothing; without it the runs start:
+**4. See the plan,** still for free. It must say `0 of 125 runs are recorded, 125 to do.`:
 
 ```sh
-export DISABLE_AUTOUPDATER=1
-node agent/harness/run.ts --series v5-t1-t2 --rounds 5 --framework $F --task build --agent claude --model claude-sonnet-5-5 --plan
-node agent/harness/run.ts --series v5-t1-t2 --rounds 5 --framework $F --task build --agent claude --model claude-sonnet-5-5
+node agent/harness/run.ts --series v5-t1-t4 --rounds 5 --framework "$F" "${REPOS[@]}" --task build --agent claude --model claude-sonnet-5-5 --plan
+```
+
+**5. The paid runs:** the same command without `--plan`. Expect [about $15 and an hour and 40 minutes](#what-it-costs):
+
+```sh
+node agent/harness/run.ts --series v5-t1-t4 --rounds 5 --framework "$F" "${REPOS[@]}" --task build --agent claude --model claude-sonnet-5-5
+```
+
+**6. The report,** written to `agent/results/summary.md`:
+
+```sh
 node agent/harness/report.ts
 ```
 
+**7. Clean up,** when the series is complete and you have looked at the workspaces you want to see. This removes the worktrees, their installs and all workspaces of runs. The results stay:
+
+```sh
+git -C ../expressots worktree remove --force ../expressots-v5-main
+git -C ../expressots worktree remove --force ../expressots-v5-t3
+git -C ../expressots worktree remove --force ../expressots-v5-t4
+rm -rf agent/.cache/runs agent/.cache/frameworks/v5-main agent/.cache/frameworks/v5-main-t3 agent/.cache/frameworks/v5-main-t4
+```
+
+### While it runs
+
+- **After a stop,** give the command of step 5 again, in a new terminal after the three lines of step 2. It counts the runs of the series in `agent/results/runs/` and goes on with the rest; `--plan` shows what that is. A run you interrupt is not recorded and is done again. If the agent itself ends with an error, such as a used-up limit, the command stops and does not record that run.
+- **What must stay the same in a series:** the agent, its version, the model, the sandbox and the installed framework. The command refuses to go on when one of them changed. `DISABLE_AUTOUPDATER=1` keeps Claude Code from updating itself between two runs. So keep the worktrees and `agent/.cache/frameworks` until the series is complete. Do not change a guidance file or a starting project during a series either: that is not detected.
 - **Order.** In a round, the frameworks run a task one after the other before the next task begins, so what is compared is minutes apart. Which framework goes first moves on by one with each task and each round. What drifts during the session therefore falls on all of them alike.
-- **After a stop,** give the same command again. It counts the runs of the series in `results/runs/` and goes on with the rest. A run you interrupt is not recorded and is done again. If the agent itself ends with an error, such as a used-up limit, the command stops and does not record that run.
-- **What must stay the same in a series:** the agent, its version, the model, the sandbox and the installed framework. The command refuses to go on when one of them changed. `DISABLE_AUTOUPDATER=1` keeps Claude Code from updating itself between two runs. Do not change a guidance file or a starting project during a series either: that is not detected.
-- **Disk.** Every run leaves its workspace, about 160 MB, in `agent/.cache/runs/`: 12 GB for 75 runs. Nothing reads them afterwards.
+- **Disk.** Every run leaves its workspace, about 160 MB, in `agent/.cache/runs/`: 20 GB for 125 runs, and 8 GB for the 50 dry runs of step 3. The harness does not read them afterwards. The three worktrees take about 2 GB.
 - **The model is pinned** with its full name. An alias such as `sonnet` may name a newer model from one day to the next, and then two halves of a series would measure two models. `claude-sonnet-5-5` is the model of the recorded v5 and Express runs, so the cost below comes from it too.
+
+### What differs between the entries
+
+To see what an agent gets with a variant and not with the baseline, compare the workspaces of the dry runs, and the installs. In `benchmark`, after step 3:
+
+```sh
+latest() { ls -d agent/.cache/runs/*-"$1"-none-build-orders-1 | tail -n 1; }
+for V in t1 t2 t3 t4; do diff -r --exclude .git --exclude node_modules "$(latest v5-main)" "$(latest v5-main-$V)"; done
+for V in t3 t4; do diff -rq agent/.cache/frameworks/v5-main/node_modules agent/.cache/frameworks/v5-main-$V/node_modules; done
+```
+
+| Variant | What differs from `v5-main` |
+| --- | --- |
+| T1 | `AGENTS.md` |
+| T2 | `AGENTS.md`, and the `test` script in `package.json` |
+| T3 | `AGENTS.md` (the line "Who is calling"). In `@expressots/core`: `next/app` with its types, the types of `next/auth`, `README.md` and `llms.txt` |
+| T4 | `AGENTS.md` (the line "A module"). In `@expressots/core`: `next/app` with its types, `README.md` and `llms.txt` |
+
+Other differences of T3 and T4 come from the way they are installed, not from their change:
+
+- `package.json` and the lockfile name the packed tarballs, so they hold another folder (`expressots-v5-t3` for `expressots-v5-main`) and other hashes.
+- The packing writes the dependencies on `@expressots` packages in a `package.json` in an order that varies from one build to the next, so such a file of `@expressots/core` may differ in the order of two lines.
+- On Linux, npm may add `@unrs/resolver-binding-linux-x64-musl` to an install made from a lockfile. It is the file resolver of jest for another C library, beside the one that is used, and is not loaded.
+
+### Reading the result
+
+- **T4 is told in one place and not in others.** The guidance has the new sentence, but its line on this project still says "A new feature gets its own folder and module", its row for EXP4002 still names a module as the fix, and so does the message of EXP4002. `expressots g controller` still writes a module. #1164 changes none of them, so the benchmark does not either. An agent that follows them does not use the change, and T4 may then look weaker than the API is.
+- **Its example is also part of a task.** The sentence of #1164 names a `HealthController`, and `build-admin-delete` asks for a health route. The text is the pull request's, not the benchmark's, but read T4's result on that task with it in mind.
+- **T3 can show on one task.** Of the five, only `build-admin-delete` needs `authenticate`. `build-api-key-guard` could use it, but not naturally: a wrong key must get 403, so the function would have to report the caller with a wrong key as a known one. A difference on the other tasks is the longer guidance, or chance. The rule below asks for four tasks of five, or for whole rounds apart, so T3 can be useful and still not pass it: look at its row for `build-admin-delete`.
+- **See whether the change was used** before you put a result down to it: `src/app.ts` in the workspaces of the runs shows it. That is lost with the clean-up.
 
 ### Runs from before the `.gitignore`
 
 `base-v5-preview` had no `.gitignore` until 23 December 2026. It now has the one of the 4.6.0 template. Without it, all of `node_modules` (about 14,500 files) was committed in each v5 workspace, and a search that respects `.gitignore` went through it. The other starting projects have one.
 
 - **Runs of any v5 preview entry from before it are not comparable with later ones.** Those are the 15 runs of `v5-preview-local` of 22 December 2026. They stay as recorded.
-- **The ratio to Express (1.55 times the turns, 1.76 times the tokens) rests on those runs.** Run Express again, in one series with the v5 preview, before quoting a new one. The cheapest way is to add it to the first series, before its first run, where it shares the baseline's runs:
+- **The ratio to Express (1.55 times the turns, 1.76 times the tokens) rests on those runs.** Run Express again, in one series with the v5 preview, before quoting a new one. The cheapest way is to add it to the series above, before its first run, where it shares the baseline's runs. After step 2:
 
     ```sh
-    F=v5-preview-4.6.0,v5-preview-4.6.0-t1,v5-preview-4.6.0-t2,express-5.2
+    F="$F,express-5.2"
     ```
+
+    The ratio is then that of `main`, not of the release: for the release, run `v5-preview-4.6.0,express-5.2` in a series of its own.
 
     The 15 Express runs of 22 December cost $1.23, so five rounds add about $2.
 
@@ -133,60 +213,31 @@ The 15 recorded runs of the v5 preview (22 December 2026, `claude-sonnet-5-5`) c
 | `build-orders` | $0.126 |
 | `build-update-endpoint` | $0.097 |
 
-Five rounds are therefore $2.86 for each framework. The guidance of 4.6.0 is 4 KB longer than the one of those runs, which adds less than $0.01 to a run, so expect about **$3 for each framework: $9 for the baseline, T1 and T2** (75 runs, about an hour), and $18 for all four variants, in two series that each have a baseline. Single runs of one task differed by up to 25% in cost. Those runs are from before the `.gitignore`, so take this as an estimate; it was not measured on the present starting project.
+Five rounds are therefore $2.86 for each framework. The guidance of 4.6.0 is 4 KB longer than the one of those runs, which adds less than $0.01 to a run, so expect about **$3 for each entry: $15 for the baseline and the four variants**. That is five entries, five rounds and five tasks: 125 runs, about an hour and 40 minutes. Single runs of one task differed by up to 25% in cost. Those runs are from before the `.gitignore`, so take this as an estimate; it was not measured on the present starting project.
 
 ### The rule
 
 The report applies it to each variant that has a baseline in the same series: a variant is kept if a whole round (the turns of all five tasks) takes it fewer turns with ranges that do not overlap, or if its median is lower than the baseline's on four of the five tasks. With fewer than five runs of a task on either side it says "not enough runs". A run that ran out of time has no turns and does not count for this; add a round with `--rounds 6`.
 
-### Adding a change that is on a branch (T3, T4)
+### Adding another change
 
-A change to the framework's code is measured from a checkout of its branch.
-
-1. **Put the branch on the release.** Everything the branch has besides its change is measured too. Make the checkout from the tag `v4.6.0` with only the change on it:
-
-    ```sh
-    cd ../expressots
-    git worktree add ../expressots-t3 -b measure-t3 v4.6.0
-    cd ../expressots-t3
-    git cherry-pick <the commits of T3>
-    pnpm install
-    ```
-
-2. **Add the entry.** `source` is `local`; `base`, `packages` and everything else come from the baseline:
+1. **Take its commit and the commit it starts from.** Everything a checkout has besides its change is measured too, so the baseline has to be the commit the branch starts from: `git merge-base <commit> origin/main` names it. T3 and T4 both start from the commit of `v5-main`. Do not put a branch of `main` on the tag `v4.6.0` instead: the change would be measured on code it was not written for, and would share no baseline with the others. For a branch from another commit, add a baseline at that commit, or rebase the branch.
+2. **Add the entry.** One that changes only guidance or scripts is like `v5-main-t1` or `v5-main-t2`. One that changes the framework's code has `source` `local`, and a worktree and a `--repo` of its own: packing one label removes the tarballs of another from the same checkout. Everything else comes from the baseline:
 
     ```json
-    "v5-preview-t3-local": {
-        "variantOf": "v5-preview-4.6.0",
+    "v5-main-t3": {
+        "variantOf": "v5-main",
         "source": "local",
-        "solution": "solution.v5-preview-t3",
-        "guidance": "AGENTS.v5-preview.t3-authenticate.md"
+        "solution": "solution.v5-main-t3",
+        "guidance": "AGENTS.v5-main.t3.md"
     }
     ```
 
-3. **Write its guidance:** a copy of `AGENTS.v5-preview.md` with the lines changed that the branch changes in the template's `AGENTS.md`. Without them the agent does not learn of the change, and the run measures nothing. For T3 that is the line "Who is calling" and the EXP1007 row; for T4 the line "A module" and the EXP4002 row.
-4. **Write solutions that use the change,** in `tasks/<task>/<solution>/`, for the tasks where it applies. They prove that the installed build has the change. A task without that folder uses the baseline's known fix. T3 concerns `build-admin-delete`; T4 `build-admin-delete`, `build-audit-log` and `build-orders`, which add a controller. Leave the starting project as it is.
-5. **Check it, then run it** in a series of its own, beside the baseline: runs of another day do not compare. `--repo` gives the checkout, for one label with `<label>=<path>`:
+3. **Write its guidance:** a copy of `AGENTS.v5-preview.md` with exactly the lines changed that the branch changes in `templates/v5-preview/AGENTS.md`. Take them from its diff. Without them the agent does not learn of the change, and with more of them the run measures something that would not ship.
+4. **Write solutions that use the change,** in `tasks/<task>/<solution>/`, for the tasks where it applies. A task without that folder uses the baseline's known fix. They prove that the installed build has the change, which holds only if they fail on the baseline: add the folder to `harness/test/solutions.test.ts`, which checks that. Leave the starting project as it is, and give labels and folders names that say nothing of the change, because the agent can see them.
+5. **Check it and run it** as above, in a series that has the baseline: runs of another day do not compare.
 
-    ```sh
-    F=v5-preview-4.6.0,v5-preview-t3-local,v5-preview-t4-local
-    REPOS="--repo v5-preview-t3-local=../expressots-t3 --repo v5-preview-t4-local=../expressots-t4"
-    node agent/harness/run.ts --framework $F $REPOS --task build --agent none --dry-run
-    node agent/harness/run.ts --framework $F $REPOS --task build --agent reference --dry-run --npm-test
-    node agent/harness/run.ts --series v5-t3-t4 --rounds 5 --framework $F $REPOS --task build --agent claude --model claude-sonnet-5-5
-    ```
-
-    In zsh, write `${=REPOS}` for `$REPOS`. Give each branch a checkout of its own: packing one label removes the tarballs of another from the same checkout.
-
-To see what an agent gets with a variant and not with the baseline, compare two workspaces of a dry run in `agent/.cache/runs/`:
-
-```sh
-diff -r --exclude .git --exclude node_modules agent/.cache/runs/<baseline run> agent/.cache/runs/<variant run>
-```
-
-For a `local` variant, `package.json` and the lockfile differ too, because they name the packed tarballs. Compare the versions of other packages in the two lockfiles: a dependency released in between is a second difference. If there is one, delete the baseline's install as below and install both again.
-
-**When the cache holds an older install.** Installs are in `agent/.cache/frameworks/<label>`. A `local` one is made again by itself when its checkout is at another commit. One from npm is made once and never again, so after a change to its `version`, or to the `package.json` of its starting project, delete that folder and run any dry run. `installed.json` in it says what is installed. Do neither during a series. T1 and T2 have no folder of their own: they use `v5-preview-4.6.0`.
+**When the cache holds an older install.** Installs are in `agent/.cache/frameworks/<label>`. A `local` one is made again by itself when its checkout is at another commit. One from npm is made once and never again, so after a change to its `version`, or to the `package.json` of its starting project, delete that folder and run any dry run. `installed.json` in it says what is installed. A variant with an install of its own is installed again when its baseline's lockfile changed. Do none of this during a series. T1 and T2 have no folder of their own: they use their baseline's.
 
 ## Agents
 

@@ -10,9 +10,9 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { parseArgs } from "node:util";
 import { agents } from "./agents.ts";
-import { type Framework, prepareFramework, solutionFor } from "./frameworks.ts";
+import { type Framework, prepareFrameworks, solutionFor } from "./frameworks.ts";
 import { CACHE, RESULTS, readJson, sh, writeJson } from "./lib.ts";
-import { type SeriesRun, remaining, repoFor, schedule, seriesConflict, unusable } from "./rounds.ts";
+import { type SeriesRun, remaining, schedule, seriesConflict, unusable } from "./rounds.ts";
 import { npmTest, score } from "./score.ts";
 import { type Task, loadTasks } from "./tasks.ts";
 import { changedFiles, createWorkspace } from "./workspace.ts";
@@ -79,9 +79,7 @@ if (rounds !== undefined) {
 }
 
 const tasks = loadTasks(values.task);
-const frameworks = values.framework
-    .split(",")
-    .map((label) => prepareFramework(label, { repo: repoFor(label, values.repo!), allowDirty: !record }));
+const frameworks = prepareFrameworks(values.framework.split(","), { repos: values.repo, allowDirty: !record });
 const harnessCommit =
     sh("git", ["rev-parse", "--short", "HEAD"], { cwd: import.meta.dirname }).stdout.trim() || "uncommitted";
 const agentVersion = agent.version();

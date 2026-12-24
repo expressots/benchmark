@@ -116,5 +116,39 @@
         "scripts": {
             "test": "expressots check && jest --runInBand"
         }
+    },
+    "v5-main": {
+        "source": "local",
+        "base": "base-v5-preview",
+        "solution": "solution.v5-preview",
+        "guidance": "AGENTS.v5-preview.md",
+        "packages": [
+            "@expressots/core",
+            "@expressots/micro",
+            "@expressots/cli"
+        ]
+    },
+    "v5-main-t1": {
+        "variantOf": "v5-main",
+        "guidance": "AGENTS.v5-main.t1.md"
+    },
+    "v5-main-t2": {
+        "variantOf": "v5-main",
+        "guidance": "AGENTS.v5-preview.t2-check.md",
+        "scripts": {
+            "test": "expressots check && jest --runInBand"
+        }
+    },
+    "v5-main-t3": {
+        "variantOf": "v5-main",
+        "source": "local",
+        "solution": "solution.v5-main-t3",
+        "guidance": "AGENTS.v5-main.t3.md"
+    },
+    "v5-main-t4": {
+        "variantOf": "v5-main",
+        "source": "local",
+        "solution": "solution.v5-main-t4",
+        "guidance": "AGENTS.v5-main.t4.md"
     }
 }
