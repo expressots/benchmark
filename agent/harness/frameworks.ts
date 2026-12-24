@@ -3,6 +3,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { CACHE, ROOT, must, readJson, sh, writeJson } from "./lib.ts";
+import { repoFor } from "./rounds.ts";
 
 export interface FrameworkEntry {
     /**
@@ -118,12 +119,6 @@ export function resolveEntry(label: string, records: FrameworkRecords): Resolved
         lockLabel: ownInstall ? variantOf : undefined,
         solutions: [...new Set([entry.solution ?? "solution", baseline.solution ?? "solution"])],
     };
-}
-
-/** Labels in the order to install them: a variant may need its baseline's lockfile. */
-export function installOrder(labels: string[], records: FrameworkRecords): string[] {
-    const isVariant = (label: string): boolean => resolveEntry(label, records).lockLabel !== undefined;
-    return [...labels.filter((label) => !isVariant(label)), ...labels.filter(isVariant)];
 }
 
 /** The folder of a task's known fix for a framework, or undefined without one. */
@@ -362,4 +357,30 @@ export function prepareFramework(
         readable,
         resolved: readJson(stamp),
     };
+}
+
+/**
+ * Prepare several frameworks, in the order given.
+ *
+ * Variants with an install of their own come last, because they start from
+ * their baseline's lockfile. A variant on its baseline's install is packed
+ * from its baseline's checkout.
+ *
+ * @param options.repos - The values of `--repo`, see `repoFor`.
+ */
+export function prepareFrameworks(
+    labels: string[],
+    options: { repos?: string[]; allowDirty?: boolean; cache?: string; records?: FrameworkRecords } = {},
+): Framework[] {
+    const { repos = [], ...rest } = options;
+    const records = options.records ?? readFrameworks();
+    const resolved = labels.map((label) => ({ label, ...resolveEntry(label, records) }));
+    const prepared = new Map<string, Framework>();
+    for (const { label, installLabel } of [
+        ...resolved.filter(({ lockLabel }) => !lockLabel),
+        ...resolved.filter(({ lockLabel }) => lockLabel),
+    ]) {
+        prepared.set(label, prepareFramework(label, { ...rest, records, repo: repoFor(installLabel, repos) }));
+    }
+    return labels.map((label) => prepared.get(label)!);
 }

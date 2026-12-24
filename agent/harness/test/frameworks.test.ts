@@ -8,7 +8,14 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { test } from "node:test";
-import { type FrameworkRecords, prepareFramework, readFrameworks, solutionFor } from "../frameworks.ts";
+import {
+    type FrameworkRecords,
+    lockDifferences,
+    prepareFramework,
+    prepareFrameworks,
+    readFrameworks,
+    solutionFor,
+} from "../frameworks.ts";
 import { ROOT, must, readJson } from "../lib.ts";
 import { writeScripts } from "../workspace.ts";
 
@@ -32,6 +39,13 @@ for (const name of ["core", "micro", "cli"]) {
     fs.writeFileSync(path.join(installed, "package.json"), JSON.stringify({ version }));
 }
 fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify(manifest));
+// As npm does: what a lockfile names is kept, and without one the newest is taken.
+const lockfile = path.join(dir, "package-lock.json");
+const lock = fs.existsSync(lockfile)
+    ? JSON.parse(fs.readFileSync(lockfile, "utf-8"))
+    : { packages: { "": {}, "node_modules/other": { version: "newest with " + version } } };
+lock.packages["node_modules/@expressots/core"] = { version };
+fs.writeFileSync(lockfile, JSON.stringify(lock));
 `;
 
 function setUp(t: { after(fn: () => void): void }) {
@@ -135,6 +149,7 @@ function withBaseline(t: { after(fn: () => void): void }) {
     const resolved = { "@expressots/core": "4.6.0", "@expressots/micro": "4.6.0", "@expressots/cli": "4.6.0", source: "npm" };
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, "installed.json"), JSON.stringify(resolved));
+    fs.writeFileSync(path.join(dir, "package-lock.json"), JSON.stringify({ packages: { "node_modules/other": { version: "1.0.0" } } }));
     return { ...rest, cache, dir, resolved };
 }
 
@@ -178,6 +193,71 @@ test("a variant from a branch has its own install, and its baseline's fixes wher
 
     assert.throws(() => prepareFramework("branch", { cache, records }), /--repo/);
     assert.throws(() => prepareFramework("nested", { cache, records }), /not an entry with a source of its own/);
+});
+
+test("the variants of v5-main are each their checkout, with the baseline's versions of other packages", (t) => {
+    const main = setUp(t);
+    const t3 = setUp(t);
+    const { cache } = main;
+    const commits = { main: main.commit("1.0.0"), t3: t3.commit("2.0.0") };
+    // The baseline last: it is installed first all the same.
+    const labels = ["v5-main-t3", "v5-main-t2", "v5-main-t1", "v5-main"];
+    const repos = [`v5-main=${main.repo}`, `v5-main-t3=${t3.repo}`];
+    const prepare = () => prepareFrameworks(labels, { cache, repos });
+    const other = (dir: string): string =>
+        readJson<{ packages: Record<string, { version: string }> }>(path.join(dir, "package-lock.json")).packages[
+            "node_modules/other"
+        ].version;
+
+    const [three, two, one, baseline] = prepare();
+    assert.deepEqual([three, two, one, baseline].map(({ label }) => label), labels);
+    assert.deepEqual([one.dir, two.dir], [baseline.dir, baseline.dir]);
+    assert.deepEqual([one.resolved, two.resolved], [baseline.resolved, baseline.resolved]);
+    assert.deepEqual([baseline.resolved.commit, three.resolved.commit], [commits.main, commits.t3]);
+    assert.deepEqual([baseline.scripts, one.scripts, three.scripts], [{}, {}, {}]);
+    assert.deepEqual(two.scripts, { test: "expressots check && jest --runInBand" });
+    assert.equal(new Set([one, two, three, baseline].map(({ guidanceFile }) => guidanceFile)).size, 4);
+    assert.deepEqual([other(baseline.dir), other(three.dir)], ["newest with 1.0.0", "newest with 1.0.0"]);
+
+    // Reused while the baseline is, and installed again after it.
+    const marker = path.join(three.dir, "marker");
+    fs.writeFileSync(marker, "");
+    prepare();
+    assert.ok(fs.existsSync(marker));
+    main.commit("1.1.0");
+    prepare();
+    assert.ok(!fs.existsSync(marker));
+    assert.equal(other(three.dir), "newest with 1.1.0");
+
+    // Neither has a checkout to fall back on, and T3 no lockfile without its baseline.
+    assert.throws(() => prepareFrameworks(labels, { cache, repos: repos.slice(0, 1) }), /"v5-main-t3" is packed from a checkout/);
+    fs.rmSync(baseline.dir, { recursive: true });
+    assert.throws(() => prepareFrameworks(["v5-main-t3"], { cache, repos }), /starts from the lockfile of "v5-main"/);
+});
+
+test("differences between lockfiles are named, but not those of the framework's own packages", (t) => {
+    const { cache } = setUp(t);
+    fs.mkdirSync(cache, { recursive: true });
+    const lockfile = (name: string, packages: Record<string, string>): string => {
+        const file = path.join(cache, name);
+        const entries = Object.entries(packages).map(([place, version]) => [place, { version }]);
+        fs.writeFileSync(file, JSON.stringify({ packages: { "": { version: name }, ...Object.fromEntries(entries) } }));
+        return file;
+    };
+    const same = { "node_modules/zod": "4.0.0" };
+    const before = lockfile("before", { ...same, "node_modules/@expressots/core": "1", "node_modules/a": "1.0.0", "node_modules/b": "1.0.0" });
+    const after = lockfile("after", {
+        ...same,
+        "node_modules/@expressots/core": "2",
+        "node_modules/a": "1.0.1",
+        "node_modules/@expressots/core/node_modules/b": "2.0.0",
+    });
+    assert.deepEqual(lockDifferences(before, before), []);
+    assert.deepEqual(lockDifferences(before, after), [
+        "node_modules/@expressots/core/node_modules/b: none -> 2.0.0",
+        "node_modules/a: 1.0.0 -> 1.0.1",
+        "node_modules/b: 1.0.0 -> none",
+    ]);
 });
 
 test("a script is changed in place, and nothing else in the manifest", (t) => {
