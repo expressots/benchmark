@@ -97,9 +97,9 @@ git -C expressots fetch https://github.com/expressots/expressots eb2a4c3512662c5
 git -C expressots worktree add --detach ../expressots-v5-main eb2a4c3512662c5571ba61be7c747ef75bd3a096
 git -C expressots worktree add --detach ../expressots-v5-t3 4f31fca9143e84e1ffcf95c030350a20c66b9d83
 git -C expressots worktree add --detach ../expressots-v5-t4 76812029ed5a23cd9f0dd907529ac3d969f08e77
-pnpm --dir expressots-v5-main install --frozen-lockfile
-pnpm --dir expressots-v5-t3 install --frozen-lockfile
-pnpm --dir expressots-v5-t4 install --frozen-lockfile
+(cd expressots-v5-main && pnpm install --frozen-lockfile)
+(cd expressots-v5-t3 && pnpm install --frozen-lockfile)
+(cd expressots-v5-t4 && pnpm install --frozen-lockfile)
 ```
 
 T1 and T2 change only the template, so they need no checkout: they run on the install of `v5-main`.
