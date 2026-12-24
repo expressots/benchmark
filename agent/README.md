@@ -113,7 +113,7 @@ F=v5-main,v5-main-t1,v5-main-t2,v5-main-t3,v5-main-t4
 REPOS=(--repo v5-main=../expressots-v5-main --repo v5-main-t3=../expressots-v5-t3 --repo v5-main-t4=../expressots-v5-t4)
 ```
 
-**3. Check everything, for free.** `none` must fail every task and `reference` must pass every one. The first command also builds and installs the three checkouts, and must say for T3 and T4 that they have the same versions of all other packages as `v5-main`:
+**3. Check everything, for free.** `none` must fail every task and `reference` must pass every one. The first command also builds and installs the three checkouts, and must say for T3 and T4 that they have the same versions of all other packages as `v5-main`. Allow 20 minutes for the block:
 
 ```sh
 node agent/harness/run.ts --framework "$F" "${REPOS[@]}" --task build --agent none --dry-run
@@ -173,9 +173,10 @@ for V in t3 t4; do diff -rq agent/.cache/frameworks/v5-main/node_modules agent/.
 | T3 | `AGENTS.md` (the line "Who is calling"). In `@expressots/core`: `next/app` with its types, the types of `next/auth`, `README.md` and `llms.txt` |
 | T4 | `AGENTS.md` (the line "A module"). In `@expressots/core`: `next/app` with its types, `README.md` and `llms.txt` |
 
-Two more differences of T3 and T4 come from the way they are installed, not from their change:
+Other differences of T3 and T4 come from the way they are installed, not from their change:
 
 - `package.json` and the lockfile name the packed tarballs, so they hold another folder (`expressots-v5-t3` for `expressots-v5-main`) and other hashes.
+- The packing writes the dependencies on `@expressots` packages in a `package.json` in an order that varies from one build to the next, so such a file of `@expressots/core` may differ in the order of two lines.
 - On Linux, npm may add `@unrs/resolver-binding-linux-x64-musl` to an install made from a lockfile. It is the file resolver of jest for another C library, beside the one that is used, and is not loaded.
 
 ### Reading the result
