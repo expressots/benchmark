@@ -9,9 +9,9 @@
 //                burst at the start of each second: how long does a
 //                request wait when a thousand arrive together?
 //
-// Express, Hono and the ExpressoTS v5 preview also have a guarded route,
-// GET /me, which needs a bearer token. It is measured the same way, into a
-// table of its own.
+// Fastify, Express, Hono, the ExpressoTS v5 preview and NestJS also have a
+// guarded route, GET /me, which needs a bearer token. It is measured the
+// same way, into a table of its own.
 //
 // Every server runs in the same process conditions (NODE_ENV=production,
 // one process, logging off) and is measured in turn, several rounds over,

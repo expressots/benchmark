@@ -62,6 +62,7 @@ export function table(report: Report): string {
         ].join("\n") + "\n";
     return (
         warning +
+        `Measured on Node.js ${report.machine.node}.\n\n` +
         tableOf(report.results) +
         (report.guarded?.length ? `\nThe guarded route, \`GET /me\` with a bearer token:\n\n${tableOf(report.guarded)}` : "")
     );
