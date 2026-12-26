@@ -28,6 +28,7 @@ Each one is measured in two ways with [autocannon](https://github.com/mcollina/a
 ## Conditions
 
 - One process per server, `NODE_ENV=production`, logging off, every other setting as the framework ships it.
+- Fastify's two routes have a response schema, because its documentation recommends one; results up to 26 December 2026 were measured without it.
 - The servers are measured one at a time, over several rounds, starting one place further along the list each round, so that drift on the machine does not favour whichever runs first. The figures are medians over the rounds.
 - Before each server is measured, its answers are checked: status, body, `Content-Type` and `Content-Length`, a 404 for an unknown path, and the refusals of the guarded route.
 - Each measurement follows three seconds of warm-up that are not recorded.

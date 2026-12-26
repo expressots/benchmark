@@ -17,8 +17,20 @@ function requireCaller(request, reply, done) {
     done();
 }
 
-app.get("/hello", async () => ({ message: "Hello, world" }));
+/** What a 200 looks like. Fastify's documentation recommends it: the answer is then written by a serializer compiled for it. */
+const schema = {
+    response: {
+        200: {
+            type: "object",
+            properties: {
+                message: { type: "string" },
+            },
+        },
+    },
+};
 
-app.get("/me", { onRequest: requireCaller }, async (request) => ({ message: `Hello, ${request.caller.name}` }));
+app.get("/hello", { schema }, async () => ({ message: "Hello, world" }));
+
+app.get("/me", { schema, onRequest: requireCaller }, async (request) => ({ message: `Hello, ${request.caller.name}` }));
 
 await app.listen({ port: Number(process.env.PORT), host: "127.0.0.1" });
