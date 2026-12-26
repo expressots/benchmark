@@ -223,7 +223,8 @@ export function commandNames(input: string): string[] {
             .replace(/^(?:(?:do|then|else|time|nohup|timeout\s+\S+|[A-Za-z_]\w*=\S*)(?:\s+|$))+/, "")
             .split(/\s+/)
             .filter((word) => word !== "…");
-        const program = words[0].split("/").pop()!;
+        // Nothing is left of a piece that was only the mark of a cut command.
+        const program = words[0]?.split("/").pop();
         if (!program || program.startsWith("#") || program.startsWith('"') || NOT_COMMANDS.has(program)) continue;
         const name = [program];
         if (WITH_SUBCOMMAND.has(program)) {

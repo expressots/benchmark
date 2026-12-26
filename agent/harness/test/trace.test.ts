@@ -135,6 +135,8 @@ test("commands are named without what differs between runs", () => {
     assert.deepEqual(names(`node -e "a(); b()" && ./node_modules/.bin/jest`), ["node", "jest"]);
     assert.deepEqual(names("for i in 1 2; do curl localhost; done"), ["curl"]);
     assert.deepEqual(names("cat > a.ts <<'EOF'\nimport x; y && z\nEOF\nls"), ["cat", "ls"]);
+    // A long command is recorded cut, and the cut may leave a piece of its own.
+    assert.deepEqual(commandNames("npm test; ls dist\n…"), ["npm test", "ls"]);
 });
 
 test("the report shows median tool calls and the most common commands", () => {
