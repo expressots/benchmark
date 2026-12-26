@@ -1,0 +1,116 @@
+{
+  "id": "20261226T073648Z-v5-main-claude-build-orders-3",
+  "task": "build-orders",
+  "family": "build",
+  "series": "v5-t1-t4",
+  "framework": {
+    "label": "v5-main",
+    "@expressots/core": "4.6.0",
+    "@expressots/micro": "4.6.0",
+    "@expressots/cli": "4.6.0",
+    "source": "local",
+    "commit": "eb2a4c3512662c5571ba61be7c747ef75bd3a096"
+  },
+  "agent": {
+    "name": "claude",
+    "version": "2.1.358 (Claude Code)",
+    "model": "claude-sonnet-5-5"
+  },
+  "sandboxed": true,
+  "startedAt": "20261226T073648Z",
+  "pass": true,
+  "compiles": true,
+  "checks": [
+    {
+      "mode": "dev",
+      "pass": true
+    },
+    {
+      "mode": "build",
+      "pass": true
+    }
+  ],
+  "agentExit": 0,
+  "timedOut": false,
+  "durationMs": 26268,
+  "turns": 5,
+  "tokens": {
+    "input": 10,
+    "output": 3149,
+    "cacheRead": 120429,
+    "cacheWrite": 16565
+  },
+  "costUsd": 0.1098129,
+  "trace": {
+    "requests": [
+      {
+        "input": 2,
+        "output": 143,
+        "cacheRead": 13519,
+        "cacheWrite": 11186
+      },
+      {
+        "input": 2,
+        "output": 240,
+        "cacheRead": 24705,
+        "cacheWrite": 1878
+      },
+      {
+        "input": 2,
+        "output": 1497,
+        "cacheRead": 26583,
+        "cacheWrite": 384
+      },
+      {
+        "input": 2,
+        "output": 719,
+        "cacheRead": 26967,
+        "cacheWrite": 1688
+      },
+      {
+        "input": 2,
+        "output": 550,
+        "cacheRead": 28655,
+        "cacheWrite": 1429
+      }
+    ],
+    "calls": [
+      {
+        "request": 1,
+        "tool": "Bash",
+        "input": "git ls-files | grep -v node_modules | head -50 && cat src/app.ts src/main.ts src/users/*.ts package.json",
+        "resultChars": 4075,
+        "error": false
+      },
+      {
+        "request": 2,
+        "tool": "Bash",
+        "input": "grep -rho \"Unprocessable[A-Za-z]*\" node_modules/@expressots/core/ | sort -u | head; cat test/users.spec.ts | head -30",
+        "resultChars": 392,
+        "error": false
+      },
+      {
+        "request": 3,
+        "tool": "Bash",
+        "input": "mkdir src/orders &&\npython3 - <<'E' …\ncat > src/orders/order.service.ts <<'E' …\ncat > src/orders/order.controller.ts <<'E' …\ncat > src/orders/order.module.ts <<'E' …\nsed -i 's/import { UserModule }.*…",
+        "resultChars": 395,
+        "error": false
+      },
+      {
+        "request": 4,
+        "tool": "Bash",
+        "input": "(PORT=… node dist/src/main.js >/tmp/o.log 2>&1 &) ; sleep 2; B=…; H=…\ncurl -s -XPOST $B/users -H \"$H\" -d '{\"name\":\"a\",\"email\":\"a@b.c\"}'; echo\ncurl -s -w ' %{http_code}\\n' -XPOST $B/orders -H \"$H\" -d …",
+        "resultChars": 1500,
+        "error": false
+      }
+    ]
+  },
+  "filesChanged": [
+    "src/app.ts",
+    "src/orders/order.controller.ts",
+    "src/orders/order.module.ts",
+    "src/orders/order.service.ts",
+    "src/users/user.service.ts"
+  ],
+  "harness": "2829612"
+}
