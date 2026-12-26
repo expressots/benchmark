@@ -1,0 +1,142 @@
+{
+  "id": "20261226T072005Z-v5-main-t4-claude-build-orders-2",
+  "task": "build-orders",
+  "family": "build",
+  "series": "v5-t1-t4",
+  "framework": {
+    "label": "v5-main-t4",
+    "@expressots/core": "4.6.0",
+    "@expressots/micro": "4.6.0",
+    "@expressots/cli": "4.6.0",
+    "source": "local",
+    "commit": "76812029ed5a23cd9f0dd907529ac3d969f08e77"
+  },
+  "agent": {
+    "name": "claude",
+    "version": "2.1.358 (Claude Code)",
+    "model": "claude-sonnet-5-5"
+  },
+  "sandboxed": true,
+  "startedAt": "20261226T072005Z",
+  "pass": true,
+  "compiles": true,
+  "checks": [
+    {
+      "mode": "dev",
+      "pass": true
+    },
+    {
+      "mode": "build",
+      "pass": true
+    }
+  ],
+  "agentExit": 0,
+  "timedOut": false,
+  "durationMs": 35630,
+  "turns": 7,
+  "tokens": {
+    "input": 14,
+    "output": 3926,
+    "cacheRead": 178003,
+    "cacheWrite": 18725
+  },
+  "costUsd": 0.13198829999999998,
+  "trace": {
+    "requests": [
+      {
+        "input": 2,
+        "output": 140,
+        "cacheRead": 13519,
+        "cacheWrite": 11227
+      },
+      {
+        "input": 2,
+        "output": 148,
+        "cacheRead": 24746,
+        "cacheWrite": 1831
+      },
+      {
+        "input": 2,
+        "output": 290,
+        "cacheRead": 26577,
+        "cacheWrite": 369
+      },
+      {
+        "input": 2,
+        "output": 169,
+        "cacheRead": 26946,
+        "cacheWrite": 319
+      },
+      {
+        "input": 2,
+        "output": 2171,
+        "cacheRead": 27265,
+        "cacheWrite": 202
+      },
+      {
+        "input": 2,
+        "output": 508,
+        "cacheRead": 27467,
+        "cacheWrite": 4016
+      },
+      {
+        "input": 2,
+        "output": 500,
+        "cacheRead": 31483,
+        "cacheWrite": 761
+      }
+    ],
+    "calls": [
+      {
+        "request": 1,
+        "tool": "Bash",
+        "input": "git ls-files | grep -v node_modules | head -50 && cat src/app.ts src/users/*.ts package.json",
+        "resultChars": 3914,
+        "error": false
+      },
+      {
+        "request": 2,
+        "tool": "Bash",
+        "input": "cat test/users.spec.ts tsconfig.build.json; ls node_modules/@expressots/core/dist 2>/dev/null | head",
+        "resultChars": 562,
+        "error": false
+      },
+      {
+        "request": 3,
+        "tool": "Bash",
+        "input": "grep -rho \"Unprocessable[A-Za-z]*\" node_modules/@expressots/core/dist --include=*.d.ts | sort -u",
+        "resultChars": 67,
+        "error": false
+      },
+      {
+        "request": 4,
+        "tool": "Bash",
+        "input": "ls node_modules 2>&1 | head -3; grep -rhoE \"Unprocessable\\w*\" node_modules/@expressots/core --include=*.d.ts 2>/dev/null| sort -u",
+        "resultChars": 49,
+        "error": false
+      },
+      {
+        "request": 5,
+        "tool": "Bash",
+        "input": "mkdir src/orders && cat > src/orders/order.service.ts <<'EOF' …\ncat > src/orders/order.controller.ts <<'EOF' …\ncat > src/orders/order.module.ts <<'EOF' …\ncat > src/app.ts <<'EOF' …\ncat > test/orders.…",
+        "resultChars": 4214,
+        "error": false
+      },
+      {
+        "request": 6,
+        "tool": "Bash",
+        "input": "(PORT=… node dist/src/main.js >/tmp/o.log 2>&1 &) ; sleep 2; H=…; curl -s -XPOST localhost:3977/api/users -H \"$H\" -d '{\"name\":\"a\",\"email\":\"a@b.c\"}'; echo; curl -s -w ' %{http_code}\\n' -XPOST localhos…",
+        "resultChars": 507,
+        "error": false
+      }
+    ]
+  },
+  "filesChanged": [
+    "src/app.ts",
+    "src/orders/order.controller.ts",
+    "src/orders/order.module.ts",
+    "src/orders/order.service.ts",
+    "test/orders.spec.ts"
+  ],
+  "harness": "2829612"
+}
