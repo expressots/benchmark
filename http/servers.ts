@@ -25,7 +25,7 @@ export interface Target {
 }
 
 const TARGETS: Target[] = [
-    { name: "Fastify", kind: "HTTP server", command: ["node", "apps/fastify/server.mjs"], package: "fastify" },
+    { name: "Fastify", kind: "HTTP server", command: ["node", "apps/fastify/server.mjs"], package: "fastify", guarded: true },
     { name: "Express", kind: "HTTP server", command: ["node", "apps/express/server.mjs"], package: "express", guarded: true },
     { name: "Hono", kind: "HTTP framework", command: ["node", "apps/hono/server.mjs"], package: "hono", guarded: true },
     {
@@ -53,6 +53,7 @@ const TARGETS: Target[] = [
         kind: "Framework, controllers and DI",
         command: ["node", "dist/nest/main.js"],
         package: "@nestjs/core",
+        guarded: true,
     },
 ];
 

@@ -16,9 +16,9 @@ Seven servers answer `GET /hello` with the same JSON, `{"message":"Hello, world"
 | ExpressoTS v5 preview | `@expressots/core/next`, served by `serve()` from `@expressots/micro/node` | [`apps/expressots-v5/main.ts`](apps/expressots-v5/main.ts) |
 | NestJS | Controllers and dependency injection, on Express | [`apps/nest/main.ts`](apps/nest/main.ts) |
 
-The v5 preview needs a version of ExpressoTS that has `@expressots/core/next`. The runner leaves it out for one that does not: until 4.6 is published, that is every version but `--framework local`.
+The v5 preview needs a version of ExpressoTS that has `@expressots/core/next`. The runner leaves it out for one that does not, which is every version before 4.6.
 
-Express, Hono and the v5 preview also answer a **guarded route**, `GET /me`: `{"message":"Hello, Ada"}` for the right bearer token, 401 for anything else. It has a table of its own, and is there for the gate of 5.0, a guarded route at or below Hono. The three make the same check, a string comparison. Hono makes it in a small middleware rather than its own `bearerAuth`, which does more work (it hashes both tokens, or tests the header with a regular expression) and would flatter ExpressoTS.
+Fastify, Express, Hono, the v5 preview and NestJS also answer a **guarded route**, `GET /me`: `{"message":"Hello, Ada"}` for the right bearer token, 401 for anything else. It has a table of its own, and is there for the gate of 5.0: a plain and a guarded route at least as fast as those of Hono, Fastify, Express and NestJS. The five make the same check, a string comparison, each where its framework puts one: an `onRequest` hook on the route in Fastify, a middleware on the route in Express and Hono, an authenticator and `requireAuth()` in v5, a guard with `@UseGuards()` in NestJS. Hono's is a small middleware rather than its own `bearerAuth`, which does more work (it hashes both tokens, or tests the header with a regular expression) and would flatter ExpressoTS.
 
 Each one is measured in two ways with [autocannon](https://github.com/mcollina/autocannon), over 100 connections:
 
@@ -28,6 +28,7 @@ Each one is measured in two ways with [autocannon](https://github.com/mcollina/a
 ## Conditions
 
 - One process per server, `NODE_ENV=production`, logging off, every other setting as the framework ships it.
+- Fastify's two routes have a response schema, because its documentation recommends one; results up to 26 December 2026 were measured without it.
 - The servers are measured one at a time, over several rounds, starting one place further along the list each round, so that drift on the machine does not favour whichever runs first. The figures are medians over the rounds.
 - Before each server is measured, its answers are checked: status, body, `Content-Type` and `Content-Length`, a 404 for an unknown path, and the refusals of the guarded route.
 - Each measurement follows three seconds of warm-up that are not recorded.
@@ -46,7 +47,7 @@ With `--framework local` the checkout is built, packed and installed as a publis
 
 Options: `--rounds` (3), `--duration` in seconds per measurement (20), `--connections` (100), `--rate`, the requests a second of the bursts (1000), `--out`, the folder for the result files (`results/`).
 
-Results are written to `results/` as JSON, with the machine they were measured on, and as a table. `node http/report.ts` rebuilds the tables from the JSON files.
+Results are written to `results/` as JSON, with the machine and the Node.js version they were measured on, and as a table, which names the Node.js version too. `node http/report.ts` rebuilds the tables from the JSON files.
 
 ## Results
 
