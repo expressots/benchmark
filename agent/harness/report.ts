@@ -9,6 +9,7 @@ import { RESULTS, groupBy, median, readJson } from "./lib.ts";
 import { toolTable } from "./tool-table.ts";
 import type { Trace } from "./trace.ts";
 import { variantReport } from "./variants.ts";
+import { versusReport } from "./versus.ts";
 
 interface Run {
     task: string;
@@ -85,7 +86,7 @@ if (measured.length === 0) {
                 lines.push(row([task, framework], group));
             }
         }
-        lines.push("", ...variantReport(ofAgent, baselines), ...toolTable(ofAgent));
+        lines.push("", ...versusReport(ofAgent), ...variantReport(ofAgent, baselines), ...toolTable(ofAgent));
     }
     lines.push(
         "Tokens are everything the model read and wrote in the run, cached input included. " +
