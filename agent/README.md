@@ -42,6 +42,8 @@ The second family is **build**: the project is the starting project as it is, an
 
 Each check starts the application the way the task says matters: `dev` runs the TypeScript with `tsx`, as `expressots dev` does, and `build` compiles with `tsc` and runs the output. The two differ, because only `tsc` records the types that decorators read, and two of the mistakes show in one and not the other.
 
+**The prompts of `build-update-endpoint`, `build-orders` and `build-audit-log` changed on 2026-12-27.** They now say that the new routes are open to every caller, which the hidden checks always expected: a framework that closes routes by default was measured against a rule nobody had told it. Runs of these tasks from before that day are not comparable with runs after it. Each run now records which text the prompts had (`prompts`, one value for all tasks together; earlier runs have none). The report gives each text a section of its own, so no figure mixes two, and a series refuses to go on when a prompt has changed.
+
 ### A task must fail untouched and pass when fixed
 
 Before any model is involved, two stand-ins check the tasks. `none` changes nothing, so every task must fail under it. `reference` applies `solution/`, so every task must pass under it. Both cost nothing:
@@ -71,6 +73,8 @@ node agent/harness/run.ts --framework v5-preview-local --repo ../expressots --ag
 
 `v5-main` is the v5 preview as it stands on the framework's `main` at commit `eb2a4c351`, 32 commits after 4.6.0, packed from a checkout. Starting project, guidance and known fixes are those of `v5-preview-4.6.0`: `templates/v5-preview` is the same at both commits.
 
+`expressots-5.0` is ExpressoTS 5.0 as it is on the framework's `main`, where `@expressots/core` itself is v5, packed from a checkout. Its starting project is made from the checkout's `templates/v5-preview` at the install: `template.files` in `frameworks.json` are taken from it word for word, with `AGENTS.md`, `src/auth/`, `src/env.ts` and the npm scripts among them, and [`base-v5`](base-v5) replaces the application with the users API of every other base. `template.omit` names what is left out: the README, and the template's own examples (health, audit log, metrics, events, finding and deleting a user), several of which would answer a task. The guidance is therefore always that of the measured commit. When the template gets a new file, or loses one that is taken, the install stops and names it. As `expressots new` does, the harness writes a `.env` from `.env.example` with random values. Its series is [below](#the-comparison-that-decides-about-50).
+
 An entry with `variantOf` is a **variant** of another entry, its baseline, and gives only what differs from it. `scripts` changes npm scripts of the starting project. A variant that gives neither `source`, `version`, `base` nor `packages` runs on its baseline's install, and so on its baseline's checkout. A variant with an install of its own starts from its baseline's lockfile, so both get the same versions of all other packages. The harness compares the two lockfiles after the install, and says so or lists what differs. Such a variant needs its baseline in the same command, or installed before.
 
 | Entry | The one change | In the framework |
@@ -81,6 +85,86 @@ An entry with `variantOf` is a **variant** of another entry, its baseline, and g
 | `v5-main-t4` | `createApp([UserModule, HealthController])` also takes controllers without a module, and the guidance says so | [#1164](https://github.com/expressots/expressots/pull/1164) at `76812029e` |
 
 **Which to use:** `v5-main` and its four variants to decide on T1 to T4, in the one series of the next section. `v5-preview-4.6.0` to measure the release as people get it from npm, for example beside Express. Its variants `v5-preview-4.6.0-t1` and `-t2` are the same two ideas on the release and need no checkout. They stay for that and are not needed for the series; the example in `v5-preview-4.6.0-t1` is an earlier one, not the text of #1128. Do not compare a `v5-main` entry with a 4.6.0 one: 32 commits lie between them.
+
+## The comparison that decides about 5.0
+
+The goal for 5.0: over the five build tasks, at most 25% more tokens than on Express, and fewer than on NestJS and Hono if possible. The series `v5-gate` measures `expressots-5.0` beside `express-5.2`, `hono-5.0` and `nestjs-12.6`: 5 rounds × 5 tasks × 4 frameworks = **100 runs**, about **$11 to $13** and **65 to 80 minutes**.
+
+You need Node 22.18 or later, pnpm, Claude Code, signed in, and [bubblewrap](#what-the-agent-can-see). The commands are for bash and zsh, in the folder of this repository.
+
+**1. Check out the commit to measure,** in a folder of its own beside this repository, so that work on the framework does not move it:
+
+```sh
+git clone --branch main https://github.com/expressots/expressots ../expressots-5.0
+(cd ../expressots-5.0 && pnpm install --frozen-lockfile)
+```
+
+**2. Check everything, for free.** No model runs, and it takes about 5 minutes. The first 20 lines must say `FAIL` (`none` changes nothing), the next 20 `PASS` (`reference`, with `npm test`), and the harness's tests must pass. The command stops at the first of the three that does not hold:
+
+```sh
+npm run agent:gate:check
+```
+
+**3. See the plan,** also free. It must say `0 of 100 runs are recorded, 100 to do.`:
+
+```sh
+npm run agent:gate -- --plan
+```
+
+**4. The paid run.** After a stop, the same command goes on where it was:
+
+```sh
+npm run agent:gate
+```
+
+To see one round before paying for five, begin with `npm run agent:gate -- --rounds 1`. It makes 20 runs, for about $2.50, and `npm run agent:gate` later goes on in the same series with the other 80. Between the two, Claude Code must stay at its version, and so must the checkout and the prompts: the command refuses to go on otherwise. Claude Code can update itself when you use it for something else, so set `DISABLE_AUTOUPDATER=1` there too.
+
+**5. The report,** written to `agent/results/summary.md`:
+
+```sh
+npm run agent:report
+```
+
+Under "Frameworks against Express" it states for each framework the number of runs, how many passed, the median turns and tokens, and the percentage against Express, then the same by task. It gives two figures and says whether each meets the goal: the median run, and a **whole round**, the tokens of all five tasks added up. The median run depends on which task happens to lie in the middle; the round counts every task, so prefer it when the two disagree. A run that is out of time has no tokens and is in neither, which flatters that framework: the report says so.
+
+[While it runs](#while-it-runs) holds here too. Do not pull in `../expressots-5.0` before the series is complete: the command refuses to mix two commits. To measure a later `main`, pull, install, and give the series another name: `npm run agent:gate -- --series v5-gate-2`. The runs leave about 20 GB in `agent/.cache/runs/`, and the check 8 GB, which can be deleted once it has passed.
+
+### Where the price comes from
+
+Recorded runs of the build tasks with `claude-sonnet-5-5`, means for one run:
+
+| Framework | Runs | Cost | Time | Median tokens | From |
+| --- | --- | --- | --- | --- | --- |
+| `v5-main` | 25, five tasks | $0.122 | 37 s | 159,951 | 26 December 2026 |
+| `express-5.2` | 15, five tasks | $0.082 | 22 s | 98,084 | 22 December 2026 |
+| `express-5.2` | 12, four tasks | $0.103 | 32 s | 103,383 | 13 December 2026 |
+| `hono-5.0` | 12, four tasks | $0.110 | 36 s | 107,216 | 13 December 2026 |
+| `nestjs-12.6` | 12, four tasks | $0.119 | 38 s | 104,090 | 13 December 2026 |
+
+25 runs of each come to $11. The four tasks of 13 December are without `build-admin-delete`, one of the dearer ones, and Claude Code is a newer version now, so allow $13. The agent's own time comes to about an hour; scoring added about 5 seconds a run in the series of 26 December.
+
+These rows are from different days and versions of Claude Code, so they are a price and not a comparison. They do suggest that the goal is far: the old preview took about 60% more tokens than Express.
+
+### What may be unfair
+
+The prompts and the hidden checks are the same files for all four, and the checks only send HTTP requests. What is not equal:
+
+Against v5:
+
+- **Routes are closed by default.** A v5 agent has to mark a new open route as public, and on the others there is nothing to do. The prompts now ask for open routes, so this is work the framework asks for and no longer a trap.
+- **The guidance is more than three times as long,** and is read with every request: 11,476 characters for v5 at `7d637934`, 3,345 for Express, 3,204 for Hono, 3,704 for NestJS. It is what a user gets, so it is part of what is measured.
+- **More files.** The template's layout has a class for each use case, a repository and an entity, where the others have one service. `npm test` also runs `expressots check`.
+- **The model knows the others** from years of public code.
+
+For v5:
+
+- **It starts with authentication.** The template has a Bearer token authenticator with two roles, and a validated environment. The others write that themselves in `build-admin-delete`, and part of it in `build-api-key-guard`.
+- **Its guidance is a product's; theirs was written for this benchmark,** in the same style and shorter.
+- **The base repository has a `find` by id,** as the template's has and the guidance names. The other bases have none.
+
+Against NestJS: its base has a unit test that lists the providers by hand, so in `build-audit-log` giving `UserService` a dependency breaks `npm test` until the test is changed too. The tests of the other three go through the application. Its `npm test` and `dev` also compile first.
+
+**The secrets in `task.json` are longer than in earlier runs.** `API_KEY`, `ADMIN_TOKEN` and `USER_TOKEN` had 13 to 16 characters. The v5 template and its guidance ask for at least 32, so an agent that did as told got an application that refused to start under the check. They now have 32 or more, for every framework. The agent never sees them, and no check compares their length, so earlier runs stand.
 
 ## Measuring a change to the v5 preview
 
@@ -151,7 +235,7 @@ rm -rf agent/.cache/runs agent/.cache/frameworks/v5-main agent/.cache/frameworks
 ### While it runs
 
 - **After a stop,** give the command of step 5 again, in a new terminal after the three lines of step 2. It counts the runs of the series in `agent/results/runs/` and goes on with the rest; `--plan` shows what that is. A run you interrupt is not recorded and is done again. If the agent itself ends with an error, such as a used-up limit, the command stops and does not record that run.
-- **What must stay the same in a series:** the agent, its version, the model, the sandbox and the installed framework. The command refuses to go on when one of them changed. `DISABLE_AUTOUPDATER=1` keeps Claude Code from updating itself between two runs. So keep the worktrees and `agent/.cache/frameworks` until the series is complete. Do not change a guidance file or a starting project during a series either: that is not detected.
+- **What must stay the same in a series:** the agent, its version, the model, the sandbox, the prompts and the installed framework. The command refuses to go on when one of them changed. `DISABLE_AUTOUPDATER=1` keeps Claude Code from updating itself between two runs. So keep the worktrees and `agent/.cache/frameworks` until the series is complete. Do not change a guidance file or a starting project during a series either: that is not detected.
 - **Order.** In a round, the frameworks run a task one after the other before the next task begins, so what is compared is minutes apart. Which framework goes first moves on by one with each task and each round. What drifts during the session therefore falls on all of them alike.
 - **Disk.** Every run leaves its workspace, about 160 MB, in `agent/.cache/runs/`: 20 GB for 125 runs, and 8 GB for the 50 dry runs of step 3. The harness does not read them afterwards. The three worktrees take about 2 GB.
 - **The model is pinned** with its full name. An alias such as `sonnet` may name a newer model from one day to the next, and then two halves of a series would measure two models. `claude-sonnet-5-5` is the model of the recorded v5 and Express runs, so the cost below comes from it too.

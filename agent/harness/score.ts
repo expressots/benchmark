@@ -38,6 +38,9 @@ export interface CheckContext {
     env: Record<string, string>;
 }
 
+/** How the project is started, in each mode. */
+type Starts = Pick<Framework, "dev" | "prod">;
+
 const bin = (workspace: string, name: string): string => path.join(workspace, "node_modules", ".bin", name);
 
 async function waitUntilServing(baseUrl: string, exited: () => boolean, withinMs: number): Promise<boolean> {
@@ -54,7 +57,7 @@ async function waitUntilServing(baseUrl: string, exited: () => boolean, withinMs
     return false;
 }
 
-async function checkInMode(workspace: string, task: Task, mode: "dev" | "build", dev: string[]): Promise<CheckResult> {
+async function checkInMode(workspace: string, task: Task, mode: "dev" | "build", { dev, prod }: Starts): Promise<CheckResult> {
     let command: string[];
     if (mode === "dev") {
         command = [path.join(workspace, dev[0]), ...dev.slice(1)];
@@ -63,7 +66,7 @@ async function checkInMode(workspace: string, task: Task, mode: "dev" | "build",
         if (built.status !== 0) {
             return { mode, pass: false, detail: "The project does not build with tsc." };
         }
-        command = ["node", "dist/src/main.js"];
+        command = ["node", ...prod];
     }
 
     const port = await freePort();
@@ -139,11 +142,11 @@ export function npmTest(workspace: string, task: Task): string | undefined {
     return undefined;
 }
 
-export async function score(workspace: string, task: Task, framework: Pick<Framework, "dev">): Promise<Score> {
+export async function score(workspace: string, task: Task, framework: Starts): Promise<Score> {
     const compiled = sh(bin(workspace, "tsc"), ["--noEmit", "-p", "tsconfig.json"], { cwd: workspace, timeoutMs: 180_000 });
     const checks: CheckResult[] = [];
     for (const mode of task.modes) {
-        checks.push(await checkInMode(workspace, task, mode, framework.dev));
+        checks.push(await checkInMode(workspace, task, mode, framework));
     }
     const compiles = compiled.status === 0;
     return { compiles, checks, pass: compiles && checks.every((check) => check.pass) };

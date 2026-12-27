@@ -1,6 +1,7 @@
 // The folder an agent works in: the starting project with one task's
 // mistake in it and one framework version installed.
 
+import { randomBytes } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { CACHE, cloneTree, must, overlay, readJson } from "./lib.ts";
@@ -15,6 +16,20 @@ export function writeScripts(manifest: string, scripts: Record<string, string>):
     content.scripts = { ...content.scripts, ...scripts };
     const indent = /^([ \t]+)"/m.exec(fs.readFileSync(manifest, "utf-8"))?.[1] ?? "    ";
     fs.writeFileSync(manifest, JSON.stringify(content, null, indent) + "\n");
+}
+
+/** The `.env` a workspace began with, by workspace, for telling whether the agent changed it. */
+const startingEnv = new Map<string, string>();
+
+/** Write `.env` from `.env.example`, a random value for each `replace-me`, as `expressots new` does. */
+export function writeEnv(dir: string): string | undefined {
+    const example = path.join(dir, ".env.example");
+    if (!fs.existsSync(example)) return undefined;
+    const content = fs
+        .readFileSync(example, "utf-8")
+        .replace(/=replace-me[ \t]*$/gm, () => `=${randomBytes(32).toString("hex")}`);
+    fs.writeFileSync(path.join(dir, ".env"), content, { mode: 0o600 });
+    return content;
 }
 
 export function createWorkspace(
@@ -35,6 +50,8 @@ export function createWorkspace(
     if (Object.keys(framework.scripts).length > 0) writeScripts(manifest, framework.scripts);
     const lock = path.join(framework.dir, "package-lock.json");
     if (fs.existsSync(lock)) fs.copyFileSync(lock, path.join(dir, "package-lock.json"));
+    const env = writeEnv(dir);
+    if (env !== undefined) startingEnv.set(dir, env);
     fs.copyFileSync(framework.guidanceFile, path.join(dir, "AGENTS.md"));
     cloneTree(path.join(framework.dir, "node_modules"), path.join(dir, "node_modules"));
 
@@ -58,5 +75,10 @@ export function changedFiles(dir: string): string[] {
         ["ls-files", "--others", "--ignored", "--exclude-standard", "--", ...IGNORED_SETTINGS],
         { cwd: dir },
     );
-    return (changed.stdout + ignored.stdout).split("\n").filter(Boolean).sort();
+    const env = path.join(dir, ".env");
+    const envAsBegun = fs.existsSync(env) && fs.readFileSync(env, "utf-8") === startingEnv.get(dir);
+    return (changed.stdout + ignored.stdout)
+        .split("\n")
+        .filter((file) => file !== "" && !(file === ".env" && envAsBegun))
+        .sort();
 }

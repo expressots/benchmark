@@ -12,6 +12,8 @@
         "agent": "node agent/harness/run.ts",
         "agent:test": "node --test 'agent/harness/test/*.test.ts'",
         "agent:report": "node agent/harness/report.ts",
+        "agent:gate:check": "node agent/harness/run.ts --framework expressots-5.0,express-5.2,hono-5.0,nestjs-12.6 --repo ../expressots-5.0 --task build --agent none --dry-run && node agent/harness/run.ts --framework expressots-5.0,express-5.2,hono-5.0,nestjs-12.6 --repo ../expressots-5.0 --task build --agent reference --dry-run --npm-test && npm run agent:test",
+        "agent:gate": "DISABLE_AUTOUPDATER=1 node agent/harness/run.ts --series v5-gate --rounds 5 --framework expressots-5.0,express-5.2,hono-5.0,nestjs-12.6 --repo ../expressots-5.0 --task build --agent claude --model claude-sonnet-5-5",
         "http": "node http/run.ts",
         "http:check": "node http/check.ts",
         "http:report": "node http/report.ts"

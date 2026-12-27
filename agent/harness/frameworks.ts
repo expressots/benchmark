@@ -2,8 +2,21 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { CACHE, ROOT, must, readJson, sh, writeJson } from "./lib.ts";
+import { CACHE, ROOT, must, overlay, readJson, sh, writeJson } from "./lib.ts";
 import { repoFor } from "./rounds.ts";
+
+/** A template of the framework's checkout that the starting project is made from. */
+export interface Template {
+    /** Its folder in the checkout. */
+    dir: string;
+    /** What the starting project takes from it, word for word. */
+    files: string[];
+    /** What it leaves out: files, and folders with a `/` at the end. */
+    omit: string[];
+}
+
+/** Marks a `guidance` that is a file of the entry's template. */
+const FROM_TEMPLATE = "template:";
 
 export interface FrameworkEntry {
     /**
@@ -25,6 +38,14 @@ export interface FrameworkEntry {
      * dependency injection needs emitted type metadata gives its own.
      */
     dev?: string[];
+    /** The arguments `node` gets to start the built project. Defaults to `dist/src/main.js`. */
+    prod?: string[];
+    /**
+     * For a local build: the template of its checkout that the starting
+     * project takes files from. `base` then holds only the other files. The
+     * copy is made at the install, so it belongs to the commit a run records.
+     */
+    template?: Template;
     version?: string;
     /** For a prototype: its folder under `prototypes/`. */
     prototype?: string;
@@ -32,7 +53,10 @@ export interface FrameworkEntry {
     base?: string;
     /** The folder of each task's known fix for this framework. Defaults to `solution`. */
     solution?: string;
-    /** The AGENTS.md the project ships with. */
+    /**
+     * The AGENTS.md the project ships with: a file in `frameworks/`, or
+     * `template:<file>` for one of the template, as the checkout has it.
+     */
     guidance: string;
     /**
      * npm scripts that differ from the starting project's, by name. They are
@@ -49,7 +73,7 @@ export type FrameworkRecord = FrameworkEntry | (Partial<FrameworkEntry> & { vari
 export type FrameworkRecords = Record<string, FrameworkRecord>;
 
 /** What decides the install. A variant that gives none of these uses its baseline's. */
-const INSTALL_FIELDS = ["source", "version", "base", "packages", "prototype"] as const;
+const INSTALL_FIELDS = ["source", "version", "base", "packages", "prototype", "template"] as const;
 
 export interface Framework {
     label: string;
@@ -67,6 +91,8 @@ export interface Framework {
     scripts: Record<string, string>;
     /** How `dev` mode starts the project, from the workspace. */
     dev: string[];
+    /** The arguments `node` gets to start the built project. */
+    prod: string[];
     /** Paths outside the install that its manifest refers to: packed tarballs. */
     readable: string[];
     /** What is installed, as the run records it. */
@@ -124,6 +150,58 @@ export function resolveEntry(label: string, records: FrameworkRecords): Resolved
 /** The folder of a task's known fix for a framework, or undefined without one. */
 export function solutionFor(framework: Pick<Framework, "solutions">, task: { dir: string }): string | undefined {
     return framework.solutions.map((name) => path.join(task.dir, name)).find((dir) => fs.existsSync(dir));
+}
+
+/** The files under a folder, by their path in it, without what a checkout's own installs leave. */
+function filesIn(dir: string): string[] {
+    return fs
+        .readdirSync(dir, { recursive: true, withFileTypes: true })
+        .filter((item) => item.isFile())
+        .map((item) => path.relative(dir, path.join(item.parentPath, item.name)).split(path.sep).join("/"))
+        .filter((file) => !/^(node_modules|dist|\.env$)/.test(file))
+        .sort();
+}
+
+/**
+ * Copy the files a starting project takes from its template. Every file of
+ * the template has to be taken, replaced by one of the base, or left out by
+ * name, so that a template that changed does not go unnoticed.
+ */
+export function copyTemplate(repo: string, template: Template, base: string, into: string): void {
+    const from = path.join(repo, template.dir);
+    const present = filesIn(from);
+    const missing = template.files.filter((file) => !present.includes(file));
+    const unknown = present.filter(
+        (file) =>
+            !template.files.includes(file) &&
+            !fs.existsSync(path.join(base, file)) &&
+            !template.omit.some((name) => (name.endsWith("/") ? file.startsWith(name) : file === name)),
+    );
+    if (missing.length > 0 || unknown.length > 0) {
+        throw new Error(
+            `${template.dir} is not what ${path.basename(base)} was made from.` +
+                (missing.length > 0 ? ` It no longer has ${missing.join(", ")}.` : "") +
+                (unknown.length > 0 ? ` New in it: ${unknown.join(", ")}.` : "") +
+                ' Decide on each file in "template" of frameworks.json (files or omit), or in the base.',
+        );
+    }
+    for (const file of template.files) {
+        fs.mkdirSync(path.dirname(path.join(into, file)), { recursive: true });
+        fs.copyFileSync(path.join(from, file), path.join(into, file));
+    }
+}
+
+/** The template's manifest as `expressots new` leaves it, with any version of the framework's packages. */
+function templateManifest(file: string): string {
+    const manifest = readJson<Record<string, unknown>>(file);
+    manifest.name = "users-api";
+    for (const kind of ["dependencies", "devDependencies"]) {
+        const dependencies = manifest[kind] as Record<string, string>;
+        for (const name of Object.keys(dependencies)) {
+            if (name.startsWith("@expressots/")) dependencies[name] = "*";
+        }
+    }
+    return JSON.stringify(manifest, null, 4) + "\n";
 }
 
 /** Build a prototype and pack it. Returns the tarball. */
@@ -213,8 +291,12 @@ export function prepareFramework(
     const { entry, installLabel, solutions, lockLabel } = resolveEntry(label, options.records ?? readFrameworks());
     const dir = path.join(cache, "frameworks", installLabel);
     const stamp = path.join(dir, "installed.json");
-    const guidanceFile = path.join(ROOT, "frameworks", entry.guidance);
-    const base = path.join(ROOT, entry.base ?? "base");
+    // For an entry with a template: its files, as they were at the install.
+    const templateCopy = path.join(dir, "template");
+    const guidanceFile = entry.guidance.startsWith(FROM_TEMPLATE)
+        ? path.join(templateCopy, entry.guidance.slice(FROM_TEMPLATE.length))
+        : path.join(ROOT, "frameworks", entry.guidance);
+    const ownBase = path.join(ROOT, entry.base ?? "base");
     const packs = path.join(cache, "packs", installLabel);
 
     const baselineLock = lockLabel && path.join(cache, "frameworks", lockLabel, "package-lock.json");
@@ -247,7 +329,10 @@ export function prepareFramework(
 
     if (!fs.existsSync(stamp)) {
         fs.mkdirSync(dir, { recursive: true });
-        const manifest = fs.readFileSync(path.join(base, "package.json"), "utf-8");
+        if (entry.template) copyTemplate(checkout!.repo, entry.template, ownBase, templateCopy);
+        const manifest = entry.template
+            ? templateManifest(path.join(templateCopy, "package.json"))
+            : fs.readFileSync(path.join(ownBase, "package.json"), "utf-8");
         const lock = path.join(dir, "package-lock.json");
         if (baselineLock) {
             fs.copyFileSync(baselineLock, startLock);
@@ -344,6 +429,15 @@ export function prepareFramework(
         }
     }
 
+    let base = ownBase;
+    if (entry.template) {
+        // Put together each time, so that a change to the base's own files counts.
+        base = path.join(dir, "base");
+        fs.rmSync(base, { recursive: true, force: true });
+        overlay(templateCopy, base);
+        overlay(ownBase, base);
+    }
+
     const readable =
         checkout ? [path.join(checkout.repo, ".local-packs")] : entry.source === "prototype" ? [packs] : [];
     return {
@@ -352,6 +446,7 @@ export function prepareFramework(
         base,
         solutions,
         dev: entry.dev ?? ["node_modules/.bin/tsx", "src/main.ts"],
+        prod: entry.prod ?? ["dist/src/main.js"],
         guidanceFile,
         scripts: entry.scripts ?? {},
         readable,

@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { AgentOutcome } from "../agents.ts";
+import { promptsId } from "../tasks.ts";
 import { type SeriesRun, remaining, repoFor, schedule, seriesConflict, unusable } from "../rounds.ts";
 
 const FRAMEWORKS = ["base", "t1", "t2"];
@@ -15,6 +16,7 @@ const run = (framework: string, task: string, change: Partial<SeriesRun> = {}): 
     framework: { label: framework, core: "4.6.0", source: "npm" },
     agent: { name: "claude", version: "2.1", model: MODEL },
     sandboxed: true,
+    prompts: "aaaa",
     ...change,
 });
 
@@ -40,9 +42,22 @@ test("a series goes on from what is recorded, wherever it stopped", () => {
     }
 });
 
+test("one round first, and the same series with five later, does each run once", () => {
+    const first = schedule(FRAMEWORKS, TASKS, 1);
+    const recorded = first.map((slot) => run(slot.framework, slot.task));
+    const all = schedule(FRAMEWORKS, TASKS, 5);
+    assert.deepEqual([...first, ...remaining(all, recorded)], all);
+});
+
+test("a change to any prompt changes what the runs record", () => {
+    const tasks = [{ id: "a", prompt: "x" }, { id: "b", prompt: "y" }];
+    assert.equal(promptsId(tasks), promptsId([...tasks].reverse()));
+    assert.notEqual(promptsId(tasks), promptsId([tasks[0], { id: "b", prompt: "y." }]));
+});
+
 test("a series is refused another agent, model, sandbox or build", () => {
     const now = {
-        agent: "claude", version: "2.1", model: MODEL, sandboxed: true,
+        agent: "claude", version: "2.1", model: MODEL, sandboxed: true, prompts: "aaaa",
         frameworks: [{ label: "base", core: "4.6.0", source: "npm", commit: undefined }],
     };
     assert.equal(seriesConflict([], now), undefined);
@@ -50,6 +65,8 @@ test("a series is refused another agent, model, sandbox or build", () => {
     assert.match(seriesConflict([run("base", "a")], { ...now, version: "2.2" })!, /2\.1.*2\.2/);
     assert.match(seriesConflict([run("base", "a")], { ...now, model: "claude-sonnet-5-6" })!, /model/);
     assert.match(seriesConflict([run("base", "a")], { ...now, sandboxed: false })!, /sandbox/);
+    assert.match(seriesConflict([run("base", "a")], { ...now, prompts: "bbbb" })!, /prompts/);
+    assert.match(seriesConflict([run("base", "a", { prompts: undefined })], now)!, /prompts/);
     const rebuilt = run("base", "a", { framework: { label: "base", core: "4.6.0", source: "npm", commit: "abc" } });
     assert.match(seriesConflict([rebuilt], now)!, /^base was/);
 });

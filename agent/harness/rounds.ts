@@ -13,6 +13,8 @@ export interface SeriesRun {
     framework: { label: string } & Record<string, unknown>;
     agent: { name: string; version: string; model?: string };
     sandboxed?: boolean;
+    /** Which text the prompts had (`promptsId`). None in runs from before it was recorded. */
+    prompts?: string;
 }
 
 /** One run to do. */
@@ -63,12 +65,12 @@ const usedModel = (model: string | undefined, wanted: string): boolean =>
 
 /**
  * Why a series cannot go on with this setup, or undefined when it can. Its
- * runs are compared with each other, so agent, model and framework builds
- * have to stay what they were.
+ * runs are compared with each other, so agent, model, prompts and framework
+ * builds have to stay what they were.
  */
 export function seriesConflict(
     recorded: SeriesRun[],
-    now: { agent: string; version: string; model?: string; sandboxed: boolean; frameworks: SeriesRun["framework"][] },
+    now: { agent: string; version: string; model?: string; sandboxed: boolean; prompts: string; frameworks: SeriesRun["framework"][] },
 ): string | undefined {
     const canonical = (framework: SeriesRun["framework"]): string =>
         JSON.stringify(Object.entries(framework).filter(([, value]) => value !== undefined).sort());
@@ -80,6 +82,7 @@ export function seriesConflict(
             return `it was begun with the model ${run.agent.model}, not ${now.model}`;
         }
         if (run.sandboxed !== now.sandboxed) return "its runs and this one differ in the use of the sandbox";
+        if (run.prompts !== now.prompts) return "the prompts of the tasks have changed since it was begun";
         const framework = now.frameworks.find(({ label }) => label === run.framework.label);
         if (framework && canonical(framework) !== canonical(run.framework)) {
             return `${run.framework.label} was ${canonical(run.framework)} and is now ${canonical(framework)}`;

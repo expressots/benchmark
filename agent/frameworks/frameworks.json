@@ -150,5 +150,56 @@
         "source": "local",
         "solution": "solution.v5-main-t4",
         "guidance": "AGENTS.v5-main.t4.md"
+    },
+    "expressots-5.0": {
+        "source": "local",
+        "base": "base-v5",
+        "template": {
+            "dir": "templates/v5-preview",
+            "files": [
+                ".env.example",
+                ".gitignore",
+                ".prettierrc",
+                "AGENTS.md",
+                "expressots.config.ts",
+                "jest.config.ts",
+                "package.json",
+                "tsconfig.build.json",
+                "tsconfig.json",
+                "src/auth/roles.ts",
+                "src/auth/token.authenticator.ts",
+                "src/env.ts",
+                "src/main.ts"
+            ],
+            "omit": [
+                "README.md",
+                "src/audit/",
+                "src/common/timing.interceptor.ts",
+                "src/health.controller.ts",
+                "src/providers/metrics.provider.ts",
+                "src/users/delete-user.usecase.ts",
+                "src/users/find-user.usecase.ts",
+                "src/users/user-created.event.ts",
+                "test/app.spec.ts"
+            ]
+        },
+        "solution": "solution.v5",
+        "guidance": "template:AGENTS.md",
+        "packages": [
+            "@expressots/core",
+            "@expressots/micro",
+            "@expressots/cli",
+            "@expressots/studio",
+            "@expressots/studio-agent"
+        ],
+        "dev": [
+            "node_modules/.bin/tsx",
+            "--env-file-if-exists=.env",
+            "src/main.ts"
+        ],
+        "prod": [
+            "--env-file-if-exists=.env",
+            "dist/main.js"
+        ]
     }
 }
