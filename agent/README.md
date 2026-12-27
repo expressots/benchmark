@@ -346,7 +346,7 @@ The agent sees the system, read-only, and of the home folder only its workspace,
 What differs under Landlock:
 
 - What is outside is **denied instead of invisible**: the agent can learn that a file exists, but not read, list or change it. That includes `/tmp`. Its temporary folder is another one, named in `TMPDIR`, so a command that writes to `/tmp` by name fails, which can cost the agent a turn.
-- It has **no process tree of its own**: it sees that other processes run, and their command lines, but not their environment, folder or files. Below version 6 of Landlock it can send signals to processes of the same user. When a run ends, all the agent started is ended with it.
+- It has **no process tree of its own**: it sees that other processes run, their command lines and status, and how many files they have open, but not their environment, folder or memory, nor which files those are or what is in them. Below version 6 of Landlock it can send signals to processes of the same user. When a run ends, all the agent started is ended with it.
 - It gets **a home folder of its own for each run**, with a copy of its sign-in, and a short list of environment variables instead of all. A sign-in the run renewed is brought back, and the folder is deleted.
 
 **The network is open in both,** and so are Unix sockets that the user running the benchmark may use. Where that user can reach a Docker socket, an agent could get out through it, so do not run the benchmark there with an agent you do not trust.
