@@ -18,6 +18,8 @@ interface Run {
     startedAt: string;
     /** The series of rounds it belongs to, when it was run with --rounds. */
     series?: string;
+    /** Which text the prompts had. None in runs from before 27 December 2026. */
+    prompts?: string;
     pass: boolean;
     durationMs: number;
     turns?: number;
@@ -69,9 +71,12 @@ if (measured.length === 0) {
 } else {
     const head = "Passed | Turns | Tokens | Output tokens | Time | Cost per run |";
     const rule = "--- | --- | --- | --- | --- | --- |";
+    // Every figure is within one section, so none mixes two texts of a prompt.
     const byAgent = groupBy(
         measured,
-        (run) => `${run.agent.name} (${run.agent.model ?? "default model"}, ${run.agent.version})`,
+        (run) =>
+            `${run.agent.name} (${run.agent.model ?? "default model"}, ${run.agent.version})` +
+            (run.prompts ? `, prompts ${run.prompts}` : ""),
     );
     for (const [agentKey, ofAgent] of byAgent) {
         lines.push(`## ${agentKey}`, "");

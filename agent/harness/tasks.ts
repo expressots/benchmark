@@ -1,6 +1,7 @@
 // A task: a prompt, files that put one mistake into the starting project,
 // and a check the agent never sees.
 
+import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { ROOT, readJson } from "./lib.ts";
@@ -25,6 +26,16 @@ export interface Task {
      */
     env?: Record<string, string>;
     dir: string;
+}
+
+/**
+ * Names the text of every task's prompt together. A run records it, so that
+ * runs from before and after a change to any prompt are told apart. Runs
+ * from before 27 December 2026 have none: they had the prompts of that time.
+ */
+export function promptsId(tasks: Array<Pick<Task, "id" | "prompt">> = loadTasks()): string {
+    const texts = tasks.map(({ id, prompt }) => [id, prompt]).sort(([a], [b]) => (a < b ? -1 : 1));
+    return createHash("sha256").update(JSON.stringify(texts)).digest("hex").slice(0, 8);
 }
 
 export function loadTasks(filter?: string): Task[] {

@@ -14,7 +14,7 @@ import { type Framework, prepareFrameworks, solutionFor } from "./frameworks.ts"
 import { CACHE, RESULTS, readJson, sh, writeJson } from "./lib.ts";
 import { type SeriesRun, remaining, schedule, seriesConflict, unusable } from "./rounds.ts";
 import { npmTest, score } from "./score.ts";
-import { type Task, loadTasks } from "./tasks.ts";
+import { type Task, loadTasks, promptsId } from "./tasks.ts";
 import { changedFiles, createWorkspace } from "./workspace.ts";
 
 const { values } = parseArgs({
@@ -83,6 +83,7 @@ const frameworks = prepareFrameworks(values.framework.split(","), { repos: value
 const harnessCommit =
     sh("git", ["rev-parse", "--short", "HEAD"], { cwd: import.meta.dirname }).stdout.trim() || "uncommitted";
 const agentVersion = agent.version();
+const prompts = promptsId();
 
 let attempts = 0;
 let failures = 0;
@@ -125,6 +126,7 @@ async function attempt(framework: Framework, task: Task, n: number): Promise<str
             task: task.id,
             family: task.family,
             series: values.series,
+            prompts,
             framework: { label: framework.label, ...framework.resolved },
             agent: { name: agent.name, version: agentVersion, model: outcome.model ?? values.model },
             sandboxed: sandbox,
@@ -182,6 +184,7 @@ async function runRounds(count: number): Promise<void> {
         version: agentVersion,
         model: values.model,
         sandboxed: sandbox,
+        prompts,
         frameworks: frameworks.map(({ label, resolved }) => ({ label, ...resolved })),
     });
     if (conflict) {
