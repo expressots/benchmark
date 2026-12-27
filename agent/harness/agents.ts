@@ -19,7 +19,7 @@ import {
     lendSignIn,
     returnSignIn,
 } from "./sandbox.ts";
-import type { Task } from "./tasks.ts";
+import { type Task, toldTo } from "./tasks.ts";
 import { writeEnv } from "./workspace.ts";
 import { type Trace, readClaudeStream, readTokens, secretValues } from "./trace.ts";
 
@@ -183,7 +183,7 @@ export const agents: Record<string, Agent> = {
         run: async (request) => {
             const done = await launch(request, CLAUDE, [
                 "claude",
-                "-p", request.task.prompt,
+                "-p", toldTo(request.task, request.sandbox),
                 // Every step as it happens, one JSON event per line. The
                 // partial messages carry each answer's output tokens.
                 "--output-format", "stream-json",
@@ -244,7 +244,7 @@ export const agents: Record<string, Agent> = {
                     ...(request.model ? ["--model", request.model] : []),
                     "-",
                 ],
-                request.task.prompt,
+                toldTo(request.task, request.sandbox),
             );
             const outcome: AgentOutcome = {
                 exitStatus: done.status,

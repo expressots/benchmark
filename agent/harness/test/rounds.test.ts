@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { AgentOutcome } from "../agents.ts";
-import { promptsId } from "../tasks.ts";
+import { TEMPORARY_FILES, loadTasks, promptsId, toldTo } from "../tasks.ts";
 import { type SeriesRun, remaining, repoFor, schedule, seriesConflict, unusable } from "../rounds.ts";
 
 const FRAMEWORKS = ["base", "t1", "t2"];
@@ -53,6 +53,31 @@ test("a change to any prompt changes what the runs record", () => {
     const tasks = [{ id: "a", prompt: "x" }, { id: "b", prompt: "y" }];
     assert.equal(promptsId(tasks), promptsId([...tasks].reverse()));
     assert.notEqual(promptsId(tasks), promptsId([tasks[0], { id: "b", prompt: "y." }]));
+});
+
+test("under Landlock every task ends with the same sentence, and nothing is added elsewhere", () => {
+    for (const task of loadTasks()) {
+        assert.equal(toldTo(task, "landlock"), `${task.prompt}\n\n${TEMPORARY_FILES}`);
+        assert.equal(toldTo(task, "bubblewrap"), task.prompt);
+        assert.equal(toldTo(task), task.prompt);
+    }
+});
+
+test("what the runs record tells those with the sentence from those without, and leaves bubblewrap's as they were", () => {
+    const tasks = [{ id: "a", prompt: "x" }, { id: "b", prompt: "y" }];
+    // Of these prompts, before there was a sentence.
+    const before = "8f43cdab";
+    assert.equal(promptsId(tasks), before);
+    assert.equal(promptsId(tasks, "bubblewrap"), before);
+    assert.notEqual(promptsId(tasks, "landlock"), before);
+
+    const now = {
+        agent: "claude", version: "2.1", model: MODEL, sandbox: "landlock" as const, frameworks: [],
+        prompts: promptsId(tasks, "landlock"),
+    };
+    const old = run("base", "a", { sandbox: "landlock", prompts: before });
+    assert.match(seriesConflict([old], now)!, /temporary files/);
+    assert.equal(seriesConflict([{ ...old, prompts: now.prompts }], now), undefined);
 });
 
 test("a series is refused another agent, model, sandbox or build", () => {

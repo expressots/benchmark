@@ -248,13 +248,31 @@ test("it can work in its workspace, in a temporary folder of its own, and with a
 
     const { env } = answer;
     assert.equal(env.OTHER_TOOLS_TOKEN, undefined);
-    const allowed = /^(PATH|HOME|TMPDIR|CLAUDE_CODE_TMPDIR|npm_config_cache|NO_COLOR|LANG|LC_\w+|TERM|TZ|SHELL|USER|LOGNAME|DISABLE_\w+|ANTHROPIC_\w+|CLAUDE_CODE_OAUTH_TOKEN)$/;
+    const allowed = /^(PATH|HOME|TMPDIR|CLAUDE_CODE_TMPDIR|TMPPREFIX|npm_config_cache|NO_COLOR|LANG|LC_\w+|TERM|TZ|SHELL|USER|LOGNAME|DISABLE_\w+|ANTHROPIC_\w+|CLAUDE_CODE_OAUTH_TOKEN)$/;
     assert.deepEqual(Object.keys(env).filter((name) => !allowed.test(name)), []);
     for (const name of ["HOME", "TMPDIR", "CLAUDE_CODE_TMPDIR", "npm_config_cache"]) {
         assert.ok(env[name].startsWith(path.join(CACHE, "private")), name);
         assert.ok(!fs.existsSync(env[name]), `${name} is still there`);
     }
     assert.ok(!env.PATH.includes(home));
+});
+
+test("both agents are told where temporary files go, and that is so", { skip }, async () => {
+    const code = `return { told, there: shell("echo x > $TMPDIR/s.log && cat $TMPDIR/s.log"), tmp: shell("echo x > /tmp/s.log").status };`;
+    for (const agent of [claude, codex]) {
+        const { answer } = await act(agent, code);
+        assert.equal(answer.told, `${code}\n\nTemporary files go in $TMPDIR; /tmp is not writable.`);
+        assert.deepEqual(answer.there, { status: 0, output: "x\n" });
+        assert.notEqual(answer.tmp, 0);
+        const unconfined = await act(agent, "return told;", { sandbox: undefined });
+        assert.equal(unconfined.answer, "return told;");
+    }
+});
+
+const noZsh = spawnSync("zsh", ["-c", "true"]).status === 0 ? false : "zsh is not installed";
+test("a here-document works in zsh, which does not follow TMPDIR for it", { skip: skip || noZsh }, async () => {
+    const { answer } = await act(claude, `return shell("zsh -fc 'cat <<X\\nhello\\nX'");`);
+    assert.deepEqual(answer, { status: 0, output: "hello\n" });
 });
 
 test("a sign-in the run replaced comes back, and its text is in no output", { skip }, async () => {
