@@ -51,6 +51,11 @@ export interface AgentRequest {
     hidden: string[];
     /** The folder that holds the task's known fix for this framework. */
     solutionDir: string;
+    /**
+     * Called when the harness is told to end while the agent runs, with all
+     * the agent had printed. The agent has ended then, and the harness ends next.
+     */
+    onInterrupt?: (signal: NodeJS.Signals, raw: string) => void;
 }
 
 export interface Agent {
@@ -78,10 +83,31 @@ const CODEX: HomeAccess = {
     env: ["OPENAI_API_KEY", "OPENAI_BASE_URL", "CODEX_API_KEY"],
 };
 
+/** Everything a program printed, as a transcript holds it. */
+const printed = (done: Finished): string => done.stdout + (done.stderr ? `\n--- stderr ---\n${done.stderr}` : "");
+
+/** Take secrets out of a text, also one that the text ends in the middle of. */
+export function withoutSecrets(text: string, secrets: Iterable<string>): string {
+    for (const secret of secrets) {
+        text = text.replaceAll(secret, "…");
+        for (let length = secret.length - 1; length >= 8; length--) {
+            if (text.endsWith(secret.slice(0, length))) text = text.slice(0, -length) + "…";
+        }
+    }
+    return text;
+}
+
 /** Run an agent program in the workspace, confined as the request says. No sign-in is in what it returns. */
 async function launch(request: AgentRequest, access: HomeAccess, command: string[], input?: string): Promise<Finished> {
     const secrets = new Set(accessSecrets(access));
     const common = { cwd: request.workspace, timeoutMs: request.timeoutMs, input };
+    const clean = ({ stdout, stderr, ...rest }: Finished): Finished => ({
+        ...rest,
+        stdout: withoutSecrets(stdout, secrets),
+        stderr: withoutSecrets(stderr, secrets),
+    });
+    const interrupted = (signal: NodeJS.Signals, partial: Finished): void =>
+        request.onInterrupt?.(signal, printed(clean(partial)));
     let done: Finished;
     if (request.sandbox === "landlock") {
         const made = createPrivateHome();
@@ -102,7 +128,13 @@ async function launch(request: AgentRequest, access: HomeAccess, command: string
             done = await runGroup(argv[0], argv.slice(1), {
                 ...common,
                 onlyEnv: { ...env, NO_COLOR: "1" },
-                onInterrupt: close,
+                onInterrupt: (signal, partial) => {
+                    try {
+                        close();
+                    } finally {
+                        interrupted(signal, partial);
+                    }
+                },
             });
         } finally {
             close();
@@ -113,11 +145,14 @@ async function launch(request: AgentRequest, access: HomeAccess, command: string
             ...common,
             // Nothing of the session that started the harness leaks into the agent.
             env: { CLAUDECODE: undefined, CLAUDE_CODE_ENTRYPOINT: undefined, CODEX_HOME: undefined, NO_COLOR: "1" },
+            onInterrupt: (signal, partial) => {
+                for (const secret of accessSecrets(access)) secrets.add(secret);
+                interrupted(signal, partial);
+            },
         });
         for (const secret of accessSecrets(access)) secrets.add(secret);
     }
-    const clean = (text: string): string => [...secrets].reduce((left, secret) => left.replaceAll(secret, "…"), text);
-    return { ...done, stdout: clean(done.stdout), stderr: clean(done.stderr) };
+    return clean(done);
 }
 
 /** Codex events that are an action of the agent: a command it ran, or a set of file edits. */
@@ -168,7 +203,7 @@ export const agents: Record<string, Agent> = {
                 exitStatus: done.status,
                 timedOut: done.timedOut,
                 durationMs: done.ms,
-                raw: done.stdout + (done.stderr ? `\n--- stderr ---\n${done.stderr}` : ""),
+                raw: printed(done),
             };
             const { result, trace } = readClaudeStream(done.stdout, {
                 workspace: request.workspace,
@@ -216,7 +251,7 @@ export const agents: Record<string, Agent> = {
                 timedOut: done.timedOut,
                 durationMs: done.ms,
                 model: request.model,
-                raw: done.stdout + (done.stderr ? `\n--- stderr ---\n${done.stderr}` : ""),
+                raw: printed(done),
             };
             // One JSON event per line. Codex does not count model turns; the
             // nearest it reports is its actions, so turns are those plus the

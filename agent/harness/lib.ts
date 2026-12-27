@@ -60,13 +60,22 @@ export function must(command: string, args: string[], options: Parameters<typeof
     return done;
 }
 
+/** The signals that tell this process to end, and that it can still do something about. */
+export const STOP_SIGNALS: NodeJS.Signals[] = ["SIGINT", "SIGTERM", "SIGHUP"];
+
+/** End with the status a shell gives a program that a signal ended. */
+export function exitBy(signal: NodeJS.Signals): never {
+    process.exit(128 + os.constants.signals[signal]);
+}
+
 /**
  * Run a program in its own process group, with a time limit. When the
  * limit passes, the whole group is stopped: an agent that started a dev
  * server must not leave it holding a port for the next run.
  *
- * @param options.onInterrupt - What to clean up when this process is told to
- *   end meanwhile, for example with Ctrl+C. The group is ended first.
+ * @param options.onInterrupt - What to do when this process is told to end
+ *   meanwhile, for example with Ctrl+C: it gets the signal and what the
+ *   program had printed. The group is ended first, and this process after it.
  */
 export function runGroup(
     command: string,
@@ -78,7 +87,7 @@ export function runGroup(
         onlyEnv?: Record<string, string>;
         timeoutMs: number;
         input?: string;
-        onInterrupt?: () => void;
+        onInterrupt?: (signal: NodeJS.Signals, done: Finished) => void;
     },
 ): Promise<Finished> {
     return new Promise((resolve) => {
@@ -120,25 +129,32 @@ export function runGroup(
             if (!interruptedBy) end();
             interruptedBy = signal;
         };
-        const signals: NodeJS.Signals[] = onInterrupt ? ["SIGINT", "SIGTERM", "SIGHUP"] : [];
+        const signals = onInterrupt ? STOP_SIGNALS : [];
         for (const signal of signals) process.on(signal, interrupt);
-        const finish = (): void => {
+        const finish = (status: number | null): void => {
             clearTimeout(timer);
             for (const signal of signals) process.off(signal, interrupt);
-            if (!interruptedBy) return;
-            onInterrupt!();
-            process.exit(128 + os.constants.signals[interruptedBy]);
+            const done = { status, stdout, stderr, ms: Date.now() - started, timedOut };
+            if (interruptedBy) {
+                try {
+                    onInterrupt!(interruptedBy, done);
+                } catch (error) {
+                    console.error(error);
+                } finally {
+                    exitBy(interruptedBy);
+                }
+            }
+            resolve(done);
         };
 
         child.on("error", (error) => {
-            finish();
-            resolve({ status: null, stdout, stderr: stderr + String(error), ms: Date.now() - started, timedOut });
+            stderr += String(error);
+            finish(null);
         });
         child.on("close", (status) => {
             // Anything the program left running goes with it.
             stopGroup("SIGKILL");
-            finish();
-            resolve({ status, stdout, stderr, ms: Date.now() - started, timedOut });
+            finish(status);
         });
     });
 }

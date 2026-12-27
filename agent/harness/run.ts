@@ -11,7 +11,7 @@ import * as path from "node:path";
 import { parseArgs } from "node:util";
 import { agents } from "./agents.ts";
 import { type Framework, prepareFrameworks, solutionFor } from "./frameworks.ts";
-import { CACHE, RESULTS, readJson, sh, writeJson } from "./lib.ts";
+import { CACHE, RESULTS, STOP_SIGNALS, exitBy, readJson, sh, writeJson } from "./lib.ts";
 import { type SeriesRun, remaining, schedule, seriesConflict, unusable } from "./rounds.ts";
 import { type Sandbox, chooseSandbox, tryProgram } from "./sandbox.ts";
 import { npmTest, score } from "./score.ts";
@@ -103,12 +103,43 @@ if (realAgent) console.log(sandbox ? `The agent is confined with ${sandbox}.` : 
 let attempts = 0;
 let failures = 0;
 
+/** Keep what the agent printed. Returns where, or undefined when there is nothing to keep. */
+function keepTranscript(runId: string, raw: string): string | undefined {
+    if (!record || !raw) return undefined;
+    const file = path.join(CACHE, "transcripts", `${runId}.txt`);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, raw);
+    return file;
+}
+
+/** The run that is going on, for saying where the harness was stopped. */
+let current: { runId: string; since: number; agentRuns: boolean } | undefined;
+
+/** Say what stopped the harness, and where. */
+function sayStopped(signal: NodeJS.Signals, transcript?: string): void {
+    const where = current
+        ? `in ${current.runId}, ${Math.round((Date.now() - current.since) / 1000)}s after it began` +
+          `${current.agentRuns ? "" : ", while the agent was not running"}. This run is not recorded.`
+        : "between two runs.";
+    const kept = transcript ? ` What the agent had printed is in ${path.relative(process.cwd(), transcript)}.` : "";
+    console.error(`Stopped by ${signal} ${where}${kept}`);
+}
+
+/** While the agent runs, it is ended first: see `onInterrupt` below. */
+function stopped(signal: NodeJS.Signals): void {
+    if (current?.agentRuns) return;
+    sayStopped(signal);
+    exitBy(signal);
+}
+
 /** One run. Returns why it does not count, when --rounds has to stop over it. */
 async function attempt(framework: Framework, task: Task, n: number): Promise<string | undefined> {
     const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\..*/, "Z");
     const runId = `${stamp}-${framework.label}-${agent.name}-${task.id}-${n}`;
+    current = { runId, since: Date.now(), agentRuns: false };
     const workspace = createWorkspace(framework, task, runId);
 
+    current.agentRuns = realAgent;
     const outcome = await agent.run({
         workspace,
         task,
@@ -118,12 +149,10 @@ async function attempt(framework: Framework, task: Task, n: number): Promise<str
         readable: framework.readable,
         hidden: checkouts,
         solutionDir: solutionFor(framework, task)!,
+        onInterrupt: (signal, raw) => sayStopped(signal, keepTranscript(runId, raw)),
     });
-    if (record && outcome.raw) {
-        const transcripts = path.join(CACHE, "transcripts");
-        fs.mkdirSync(transcripts, { recursive: true });
-        fs.writeFileSync(path.join(transcripts, `${runId}.txt`), outcome.raw);
-    }
+    current.agentRuns = false;
+    keepTranscript(runId, outcome.raw);
     if (rounds !== undefined && realAgent) {
         const problem = unusable(outcome, values.model!);
         if (problem) return `${runId}: ${problem}`;
@@ -133,6 +162,10 @@ async function attempt(framework: Framework, task: Task, n: number): Promise<str
     const result = await score(workspace, task, framework);
     const tested = values["npm-test"] ? npmTest(workspace, task) : undefined;
     const pass = result.pass && tested === undefined;
+    // Ctrl+C also ends the programs that score the run. This lets it arrive
+    // here before their failure is recorded as the agent's.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    current = undefined;
     attempts++;
     if (!pass) failures++;
 
@@ -234,6 +267,8 @@ async function runRounds(count: number): Promise<void> {
         }
     }
 }
+
+for (const signal of STOP_SIGNALS) process.on(signal, stopped);
 
 if (rounds !== undefined) {
     await runRounds(rounds);
