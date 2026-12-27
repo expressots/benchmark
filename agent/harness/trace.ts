@@ -1,9 +1,10 @@
 // What an agent did in a run: its tool calls and the tokens of each request
 // to the model, read from Claude Code's `stream-json` output.
 //
-// This goes into the committed results, so it holds no file contents, no
-// tool output and no secrets: a call is its tool, a short summary of its
-// input, and the size of what came back.
+// This goes into the committed results, so it holds no secrets, and no file
+// contents or tool output but the beginning of a failed call's answer: a
+// call is its tool, a short summary of its input, and the size of what came
+// back.
 
 import * as os from "node:os";
 
@@ -16,6 +17,8 @@ export interface ToolCall {
     /** Length of the text the tool returned. Absent when the run ended first. */
     resultChars?: number;
     error?: boolean;
+    /** Only of a call that failed: the beginning of what the tool returned, treated like `input`. */
+    answer?: string;
     /** Made by a subagent; `request` is then the main agent's latest one. */
     subagent?: true;
 }
@@ -41,7 +44,8 @@ export interface ClaudeResult {
     modelUsage?: Record<string, unknown>;
 }
 
-const MAX_INPUT = 200;
+/** Of an input and of an answer, in characters. */
+const MAX_TEXT = 200;
 
 const SECRET_NAME = /token|secret|passw|api[-_]?key|credential|auth|cookie/i;
 
@@ -63,8 +67,9 @@ export function redact(text: string, secrets: string[] = []): string {
             // NAME=value. A value that starts with $ refers to one and is kept.
             .replace(/\b([A-Z_][A-Z0-9_]*)=(?!\$)(?:"(?:\\.|[^"\\])*"?|'[^']*'?|[^\s"';&|)])+/g, "$1=…")
             // x-api-key: value, "token": "value", --password value, -u user:password
+            // Only from the start of a word: a long one would take seconds otherwise.
             .replace(
-                /([\w-]*(?:token|secret|passw(?:or)?d|api[-_]?key|credentials?|authorization|cookie)[\w-]*\\?["']?\s*[:=]\s*\\?["']?)(?!\$|Bearer|Basic|…)[^\s"'\\&;|,)}]+/gi,
+                /((?<![\w-])[\w-]*(?:token|secret|passw(?:or)?d|api[-_]?key|credentials?|authorization|cookie)[\w-]*\\?["']?\s*[:=]\s*\\?["']?)(?!\$|Bearer|Basic|…)[^\s"'\\&;|,)}]+/gi,
                 "$1…",
             )
             .replace(/(--?[\w-]*(?:token|secret|password|api-?key)\s+["']?)(?![-$…])[^\s"']+/gi, "$1…")
@@ -94,8 +99,9 @@ function describe(input: Record<string, unknown>): string {
     return "";
 }
 
-function summarise(input: Record<string, unknown>, workspace: string, secrets: string[]): string {
-    const short = redact(describe(input), secrets)
+/** A text as it may be recorded. What must not be is taken out before the cut, which could leave half of it. */
+function shorten(text: string, workspace: string, secrets: string[]): string {
+    const short = redact(text, secrets)
         .replaceAll(`${workspace}/`, "")
         .replaceAll(workspace, ".")
         .replaceAll(os.homedir(), "~")
@@ -104,13 +110,14 @@ function summarise(input: Record<string, unknown>, workspace: string, secrets: s
         .replace(/[ \t]+/g, " ")
         .replace(/\s*\n\s*/g, "\n")
         .trim();
-    return short.length > MAX_INPUT ? `${short.slice(0, MAX_INPUT - 1)}…` : short;
+    return short.length > MAX_TEXT ? `${short.slice(0, MAX_TEXT - 1)}…` : short;
 }
 
-function textLength(content: unknown): number {
-    if (typeof content === "string") return content.length;
-    if (!Array.isArray(content)) return 0;
-    return content.reduce((total: number, part) => total + (typeof part?.text === "string" ? part.text.length : 0), 0);
+/** The texts in what a tool returned. */
+function textsOf(content: unknown): string[] {
+    if (typeof content === "string") return [content];
+    if (!Array.isArray(content)) return [];
+    return content.map((part) => part?.text).filter((text) => typeof text === "string");
 }
 
 interface StreamEvent {
@@ -181,7 +188,7 @@ export function readClaudeStream(
                 const call: ToolCall = {
                     request: trace.requests.length,
                     tool: String(part.name),
-                    input: summarise(part.input ?? {}, options.workspace, options.secrets ?? []),
+                    input: shorten(describe(part.input ?? {}), options.workspace, options.secrets ?? []),
                     ...(main ? {} : { subagent: true as const }),
                 };
                 calls.set(part.id, call);
@@ -191,8 +198,10 @@ export function readClaudeStream(
             for (const part of content) {
                 const call = part?.type === "tool_result" ? calls.get(part.tool_use_id) : undefined;
                 if (!call) continue;
-                call.resultChars = textLength(part.content);
+                const texts = textsOf(part.content);
+                call.resultChars = texts.reduce((total, text) => total + text.length, 0);
                 call.error = part.is_error === true;
+                if (call.error) call.answer = shorten(texts.join("\n"), options.workspace, options.secrets ?? []);
             }
         }
     }
