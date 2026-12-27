@@ -5,10 +5,20 @@
 // so every task must pass under it. Together they show that a task
 // measures what it says before a model is asked to attempt it.
 
-import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { overlay, runGroup, sh } from "./lib.ts";
+import { type Finished, overlay, runGroup, sh } from "./lib.ts";
+import {
+    type HomeAccess,
+    type Sandbox,
+    accessSecrets,
+    bubblewrapped,
+    createPrivateHome,
+    deletePrivateHome,
+    landlocked,
+    lendSignIn,
+    returnSignIn,
+} from "./sandbox.ts";
 import type { Task } from "./tasks.ts";
 import { writeEnv } from "./workspace.ts";
 import { type Trace, readClaudeStream, readTokens, secretValues } from "./trace.ts";
@@ -33,10 +43,12 @@ export interface AgentRequest {
     task: Task;
     model?: string;
     timeoutMs: number;
-    /** Confine the agent to its workspace with bubblewrap. */
-    sandbox: boolean;
+    /** What confines the agent to its workspace. Undefined: nothing does. */
+    sandbox?: Sandbox;
     /** Paths outside the workspace the project refers to, such as packed tarballs. */
     readable: string[];
+    /** Folders the agent must not see besides the home folder and this repository, such as checkouts of the framework. */
+    hidden: string[];
     /** The folder that holds the task's known fix for this framework. */
     solutionDir: string;
 }
@@ -51,54 +63,61 @@ const home = os.homedir();
 
 const untimed = (raw = ""): AgentOutcome => ({ exitStatus: 0, timedOut: false, durationMs: 0, raw });
 
-/** What an agent needs from the home folder besides its workspace. */
-interface HomeAccess {
-    /** Files and folders it must be able to write: its sign-in and state. */
-    write: string[];
-    /** Folders it only reads. */
-    read: string[];
-}
+const CLAUDE: HomeAccess = {
+    // Its sign-in and its configuration, and nothing else of ~/.claude: not
+    // the memory, sessions or settings of the person running this.
+    signIn: path.join(home, ".claude", ".credentials.json"),
+    config: path.join(home, ".claude.json"),
+    env: ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_OAUTH_TOKEN"],
+};
 
-/**
- * Wrap a command so that the agent sees the system, read-only, and of the
- * home folder only what is named: its workspace, its own sign-in, and the
- * Node installation it runs on. Everything else under home is hidden,
- * which includes this repository (the hidden checks and the reference
- * fixes) and any checkout of the framework's source. It gets a private
- * /tmp and its own process tree, which ends with it.
- */
-function sandboxed(request: AgentRequest, access: HomeAccess, command: string[]): string[] {
-    const existing = (paths: string[]): string[] => paths.filter((item) => fs.existsSync(item));
-    // Node and the agent programs installed with it.
-    const runtime = [path.dirname(path.dirname(process.execPath))];
-    const read = existing([...runtime, ...access.read, ...request.readable]);
-    const write = existing([request.workspace, ...access.write]);
-    return [
-        "bwrap",
-        "--die-with-parent",
-        "--unshare-pid",
-        "--ro-bind", "/", "/",
-        "--dev", "/dev",
-        "--proc", "/proc",
-        "--tmpfs", "/tmp",
-        "--tmpfs", home,
-        ...read.flatMap((item) => ["--ro-bind", item, item]),
-        ...write.flatMap((item) => ["--bind", item, item]),
-        "--setenv", "npm_config_cache", "/tmp/npm-cache",
-        "--chdir", request.workspace,
-        ...command,
-    ];
-}
+const CODEX: HomeAccess = {
+    // Its sign-in, and nothing else of ~/.codex: not the configuration,
+    // rules, memory, skills or sessions of the person running this.
+    signIn: path.join(home, ".codex", "auth.json"),
+    env: ["OPENAI_API_KEY", "OPENAI_BASE_URL", "CODEX_API_KEY"],
+};
 
-function launch(request: AgentRequest, access: HomeAccess, command: string[], input?: string) {
-    const argv = request.sandbox ? sandboxed(request, access, command) : command;
-    return runGroup(argv[0], argv.slice(1), {
-        cwd: request.workspace,
-        timeoutMs: request.timeoutMs,
-        input,
-        // Nothing of the session that started the harness leaks into the agent.
-        env: { CLAUDECODE: undefined, CLAUDE_CODE_ENTRYPOINT: undefined, CODEX_HOME: undefined, NO_COLOR: "1" },
-    });
+/** Run an agent program in the workspace, confined as the request says. No sign-in is in what it returns. */
+async function launch(request: AgentRequest, access: HomeAccess, command: string[], input?: string): Promise<Finished> {
+    const secrets = new Set(accessSecrets(access));
+    const common = { cwd: request.workspace, timeoutMs: request.timeoutMs, input };
+    let done: Finished;
+    if (request.sandbox === "landlock") {
+        const made = createPrivateHome();
+        let lent: string | undefined;
+        const close = (): void => {
+            try {
+                // Those the run got, and those another program put in the real place.
+                for (const secret of accessSecrets(access, made)) secrets.add(secret);
+                const problem = returnSignIn(access, made, lent);
+                if (problem) console.error(`The sign-in of ${command[0]} was not brought back from the run: ${problem}.`);
+            } finally {
+                deletePrivateHome(made);
+            }
+        };
+        try {
+            lent = lendSignIn(access, made);
+            const { argv, env } = landlocked(request, access, made, command);
+            done = await runGroup(argv[0], argv.slice(1), {
+                ...common,
+                onlyEnv: { ...env, NO_COLOR: "1" },
+                onInterrupt: close,
+            });
+        } finally {
+            close();
+        }
+    } else {
+        const argv = request.sandbox === "bubblewrap" ? bubblewrapped(request, access, command) : command;
+        done = await runGroup(argv[0], argv.slice(1), {
+            ...common,
+            // Nothing of the session that started the harness leaks into the agent.
+            env: { CLAUDECODE: undefined, CLAUDE_CODE_ENTRYPOINT: undefined, CODEX_HOME: undefined, NO_COLOR: "1" },
+        });
+        for (const secret of accessSecrets(access)) secrets.add(secret);
+    }
+    const clean = (text: string): string => [...secrets].reduce((left, secret) => left.replaceAll(secret, "…"), text);
+    return { ...done, stdout: clean(done.stdout), stderr: clean(done.stderr) };
 }
 
 /** Codex events that are an action of the agent: a command it ran, or a set of file edits. */
@@ -127,13 +146,7 @@ export const agents: Record<string, Agent> = {
         name: "claude",
         version: () => sh("claude", ["--version"]).stdout.trim(),
         run: async (request) => {
-            // Its sign-in and its configuration, and nothing else of ~/.claude:
-            // not the memory, sessions or settings of the person running this.
-            const access = {
-                write: [path.join(home, ".claude", ".credentials.json"), path.join(home, ".claude.json")],
-                read: [],
-            };
-            const done = await launch(request, access, [
+            const done = await launch(request, CLAUDE, [
                 "claude",
                 "-p", request.task.prompt,
                 // Every step as it happens, one JSON event per line. The
@@ -177,12 +190,9 @@ export const agents: Record<string, Agent> = {
         name: "codex",
         version: () => sh("codex", ["--version"]).stdout.trim(),
         run: async (request) => {
-            // Its sign-in, and nothing else of ~/.codex: not the configuration,
-            // rules, memory, skills or sessions of the person running this.
-            const access = { write: [path.join(home, ".codex", "auth.json")], read: [] };
             const done = await launch(
                 request,
-                access,
+                CODEX,
                 [
                     "codex",
                     "exec",
@@ -190,8 +200,8 @@ export const agents: Record<string, Agent> = {
                     "--ephemeral",
                     "--ignore-user-config",
                     "--ignore-rules",
-                    // In bubblewrap, as every agent here is, Codex's own sandbox
-                    // is turned off rather than nested inside it. Unconfined, it
+                    // Confined, as every agent here is, Codex's own sandbox is
+                    // turned off rather than nested inside the other. Unconfined, it
                     // keeps its own sandbox on the workspace.
                     ...(request.sandbox
                         ? ["--dangerously-bypass-approvals-and-sandbox"]

@@ -1,0 +1,39 @@
+#!/usr/bin/env node
+// Stands in for `claude` and `codex` in tests: its prompt is JavaScript,
+// which it runs, and it prints the answer in the way of the program whose
+// name it has. No model, no sign-in.
+const { basename } = process.getBuiltinModule("node:path");
+const fs = process.getBuiltinModule("node:fs");
+const { spawnSync, spawn } = process.getBuiltinModule("node:child_process");
+
+const asCodex = basename(process.argv[1]) === "codex";
+const prompt = asCodex ? fs.readFileSync(0, "utf-8") : process.argv[process.argv.indexOf("-p") + 1];
+
+/** The error's code, or "ALLOWED". */
+const attempt = (action) => {
+    try {
+        action();
+        return "ALLOWED";
+    } catch (error) {
+        return error.code ?? String(error);
+    }
+};
+const shell = (command) => {
+    const { status, stdout, stderr } = spawnSync("bash", ["-c", command], { encoding: "utf-8" });
+    return { status, output: stdout + stderr };
+};
+
+async function main() {
+    if (process.argv.includes("--version")) return console.log("0.0.0 (stand-in)");
+    const act = new Function("fs", "attempt", "shell", "spawn", `return (async () => { ${prompt} })();`);
+    const answer = JSON.stringify((await act(fs, attempt, shell, spawn)) ?? null);
+    const print = (event) => console.log(JSON.stringify(event));
+    if (asCodex) {
+        print({ type: "item.completed", item: { type: "agent_message", text: answer } });
+        print({ type: "turn.completed", usage: { input_tokens: 1, output_tokens: 1 } });
+    } else {
+        const usage = { input_tokens: 1, output_tokens: 1 };
+        print({ type: "result", num_turns: 1, total_cost_usd: 0, usage, modelUsage: { "stand-in-1": {} }, result: answer });
+    }
+}
+main();

@@ -5,6 +5,7 @@
 // The recorded runs say how far a series is. Nothing else is kept.
 
 import type { AgentOutcome } from "./agents.ts";
+import type { Sandbox } from "./sandbox.ts";
 
 /** What tells one measurement from another, as a recorded run holds it. */
 export interface SeriesRun {
@@ -13,6 +14,8 @@ export interface SeriesRun {
     framework: { label: string } & Record<string, unknown>;
     agent: { name: string; version: string; model?: string };
     sandboxed?: boolean;
+    /** What confined the agent. None in runs from when that was always bubblewrap. */
+    sandbox?: Sandbox;
     /** Which text the prompts had (`promptsId`). None in runs from before it was recorded. */
     prompts?: string;
 }
@@ -63,6 +66,9 @@ export function repoFor(label: string, repos: string[]): string | undefined {
 const usedModel = (model: string | undefined, wanted: string): boolean =>
     (model ?? "").split(", ").includes(wanted);
 
+/** What confined a recorded run, or undefined when nothing did. */
+const confinedBy = (run: SeriesRun): Sandbox | undefined => (run.sandboxed ? (run.sandbox ?? "bubblewrap") : undefined);
+
 /**
  * Why a series cannot go on with this setup, or undefined when it can. Its
  * runs are compared with each other, so agent, model, prompts and framework
@@ -70,7 +76,7 @@ const usedModel = (model: string | undefined, wanted: string): boolean =>
  */
 export function seriesConflict(
     recorded: SeriesRun[],
-    now: { agent: string; version: string; model?: string; sandboxed: boolean; prompts: string; frameworks: SeriesRun["framework"][] },
+    now: { agent: string; version: string; model?: string; sandbox?: Sandbox; prompts: string; frameworks: SeriesRun["framework"][] },
 ): string | undefined {
     const canonical = (framework: SeriesRun["framework"]): string =>
         JSON.stringify(Object.entries(framework).filter(([, value]) => value !== undefined).sort());
@@ -81,7 +87,9 @@ export function seriesConflict(
         if (now.model && !usedModel(run.agent.model, now.model)) {
             return `it was begun with the model ${run.agent.model}, not ${now.model}`;
         }
-        if (run.sandboxed !== now.sandboxed) return "its runs and this one differ in the use of the sandbox";
+        if (confinedBy(run) !== now.sandbox) {
+            return `it was begun with ${confinedBy(run) ?? "no"} sandbox, and this is ${now.sandbox ?? "none"}`;
+        }
         if (run.prompts !== now.prompts) return "the prompts of the tasks have changed since it was begun";
         const framework = now.frameworks.find(({ label }) => label === run.framework.label);
         if (framework && canonical(framework) !== canonical(run.framework)) {

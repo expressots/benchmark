@@ -12,7 +12,7 @@ Results are in `agent/results/` and `http/results/`. The agent benchmark's runs 
 ## Requirements
 
 - Node.js 22.18 or later. The harnesses are TypeScript files that Node runs directly; there is no build step and no dependency to install for them.
-- Linux with [bubblewrap](https://github.com/containers/bubblewrap) for agent runs that count. It confines the agent to its workspace, which is what keeps the hidden checks hidden.
+- Linux with [bubblewrap](https://github.com/containers/bubblewrap), or with Landlock and `python3`, for agent runs that count. It confines the agent to its workspace, which is what keeps the hidden checks hidden.
 - For the agent benchmark: the agent program you want to measure, installed and signed in.
 
 ## Run it
