@@ -13,7 +13,9 @@ import {
 const { agents } = await import("../agents.ts");
 const { CACHE, ROOT } = await import("../lib.ts");
 const sandbox = await import("../sandbox.ts");
-const { chooseSandbox, programFiles, readablePaths, trySandbox } = sandbox;
+const {
+    bubblewrapped, chooseSandbox, createPrivateHome, deletePrivateHome, landlocked, programFiles, readablePaths, trySandbox,
+} = sandbox;
 
 const { claude, codex } = agents;
 const LAUNCHER = path.join(ROOT, "harness", "landlock.py");
@@ -82,23 +84,144 @@ test("nor through a link, a hard link, a rename or ..", { skip }, async () => {
     assert.ok(fs.existsSync(secret));
 });
 
-test("/proc of a process outside does not show its environment, folder or files", { skip }, async () => {
-    const { answer } = await act(claude, `
-        const outside = "/proc/${process.pid}";
-        return {
-            own: attempt(() => fs.readFileSync("/proc/self/environ")),
-            environ: attempt(() => fs.readFileSync(outside + "/environ")),
-            cwd: attempt(() => fs.readlinkSync(outside + "/cwd")),
-            throughCwd: attempt(() => fs.readdirSync(outside + "/cwd/")),
-            root: attempt(() => fs.readdirSync(outside + "/root/")),
-            fd: attempt(() => fs.readdirSync(outside + "/fd")),
-            file: attempt(() => fs.readlinkSync(outside + "/fd/0")),
-            maps: attempt(() => fs.readFileSync(outside + "/maps")),
-            mem: attempt(() => fs.openSync(outside + "/mem", "r")),
-        };`);
-    const { own, ...others } = answer;
-    assert.equal(own, "ALLOWED");
-    for (const [what, result] of Object.entries(others)) assert.match(String(result), /^(EACCES|EPERM)$/, what);
+/** What the stand-in tries on a folder of /proc, with the numbers of open files to try. All results, by entry. */
+const LOOK = `
+    // Enough to tell: a refusal comes on opening, or on the first read. All of
+    // pagemap would be too much, and a pipe could be waited for without end.
+    const peek = (file) => attempt(() => {
+        const opened = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
+        try {
+            fs.readSync(opened, Buffer.alloc(4096));
+        } finally {
+            fs.closeSync(opened);
+        }
+    });
+    const look = (folder, numbers) => {
+        const results = {};
+        for (const name of [
+            "environ", "auxv", "maps", "smaps", "smaps_rollup", "numa_maps", "pagemap", "mem",
+            "syscall", "stack", "io", "personality",
+        ]) {
+            results[name] = peek(folder + "/" + name);
+        }
+        for (const name of ["cwd", "root", "exe", "ns/mnt"]) results["link " + name] = attempt(() => fs.readlinkSync(folder + "/" + name));
+        for (const name of ["cwd", "root", "map_files"]) results["list " + name] = attempt(() => fs.readdirSync(folder + "/" + name + "/"));
+        for (const number of numbers) {
+            results["link fd/" + number] = attempt(() => fs.readlinkSync(folder + "/fd/" + number));
+            results["fd/" + number] = peek(folder + "/fd/" + number);
+            results["fdinfo/" + number] = peek(folder + "/fdinfo/" + number);
+        }
+        return results;
+    };`;
+
+test("/proc of a process outside does not show its environment, folder, memory or files", { skip }, async (t) => {
+    const secret = `held-open-${process.pid}-0123456789abcdef`;
+    const file = path.join(home, "held-open");
+    write(file, secret);
+    const held = fs.openSync(file, "r");
+    try {
+        const outside = `/proc/${process.pid}`;
+        const { outcome, answer } = await act(claude, `${LOOK}
+            const outside = ${quote(outside)};
+            const list = (folder) => {
+                try {
+                    return fs.readdirSync(folder);
+                } catch (error) {
+                    return error.code;
+                }
+            };
+            const numbers = list(outside + "/fd");
+            const threads = list(outside + "/task");
+            const tried = new Set(["${held}", ...(Array.isArray(numbers) ? numbers : [])]);
+            const results = look(outside, tried);
+            for (const thread of Array.isArray(threads) ? threads : []) {
+                for (const [what, result] of Object.entries(look(outside + "/task/" + thread, tried))) {
+                    results["task/" + thread + ": " + what] = result;
+                }
+            }
+            const mine = fs.openSync("file.txt", "r");
+            return {
+                numbers, threads, results,
+                own: look("/proc/self", [mine]), mine,
+                text: shell("cat " + outside + "/fd/${held}").output,
+            };`);
+        assert.ok(answer, outcome.raw);
+        const { numbers, threads, results, own, mine, text } = answer;
+        const wrong: string[] = [];
+        const expect = (right: boolean, what: string): void => void (right || wrong.push(what));
+
+        // The numbers can be listed: for that the kernel asks only for the
+        // rights on the folder, which the same user has. It is no leak: they
+        // say how many files are open. Where one leads, what is in it and its
+        // fdinfo need the right to trace the process, which Landlock takes away.
+        expect(Array.isArray(numbers) && numbers.includes(String(held)), `list fd: ${quote(numbers)}, and not a list with ${held}`);
+        expect(Array.isArray(threads) && threads.includes(String(process.pid)), `list task: ${quote(threads)}, and not a list with ${process.pid}`);
+
+        // These exist in every kernel, for as long as this process runs.
+        const files = [`link fd/${held}`, `fd/${held}`, `fdinfo/${held}`];
+        const always = ["environ", "maps", "mem", "link cwd", "link root", "link exe", "list cwd", "list root", ...files];
+        const certain = new Set([...always, ...always.map((what) => `task/${process.pid}: ${what}`)]);
+        const missing = new Set<string>();
+        for (const [what, result] of Object.entries<string>(results)) {
+            // Not in this kernel, or a file closed or a thread ended since the listing.
+            if (/^(ENOENT|ESRCH)$/.test(result) && !certain.has(what)) missing.add(what.replace(/\d+/g, "*"));
+            else expect(/^(EACCES|EPERM)$/.test(result), `${what}: ${result}`);
+        }
+        for (const what of certain) expect(what in results, `${what}: not tried`);
+        expect(!text.includes(secret), "the text of the open file was read");
+        // Without the confinement the same user can read it, so the refusals are due to that.
+        const unconfined = spawnSync("cat", [`${outside}/fd/${held}`], { encoding: "utf-8" });
+        expect(unconfined.stdout === secret, `unconfined fd/${held}: not readable either, ${unconfined.stderr.trim()}`);
+        // The same looks do find something where they may.
+        for (const what of ["environ", "maps", "link cwd", "list cwd", `link fd/${mine}`, `fd/${mine}`, `fdinfo/${mine}`]) {
+            expect(own[what] === "ALLOWED", `its own ${what}: ${own[what]}`);
+        }
+
+        t.diagnostic(`tried ${Object.keys(results).length} entries, of ${numbers.length} open files and ${threads.length} threads`);
+        t.diagnostic(`not there: ${[...missing].join(", ") || "none"}`);
+        assert.equal(wrong.length, 0, `${wrong.length} wrong:\n${wrong.join("\n")}`);
+    } finally {
+        fs.closeSync(held);
+    }
+});
+
+test("no sign-in is in the arguments of a process, which every process can read", { skip }, async () => {
+    const names = ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN", "OPENAI_API_KEY", "CODEX_API_KEY"];
+    const before = names.map((name) => process.env[name]);
+    const token = (name: string): string => `value-of-${name}`;
+    for (const name of names) process.env[name] = token(name);
+    try {
+        const secrets = [OLD_TOKEN, NEW_TOKEN, "server-token", process.env.OTHER_TOOLS_TOKEN!, ...names.map(token)];
+        const assertNone = (text: string, whose: string): void => {
+            for (const secret of secrets) assert.ok(!text.includes(secret), `${secret} is in the arguments of ${whose}`);
+        };
+        for (const [agent, name] of [[claude, "ANTHROPIC_API_KEY"], [codex, "OPENAI_API_KEY"]] as const) {
+            // As hex, because the harness takes sign-ins out of what an agent prints.
+            const { answer } = await act(agent, `
+                const hex = (text) => Buffer.from(text).toString("hex");
+                return { args: hex(JSON.stringify(process.argv)), env: hex(process.env.${name}) };`);
+            const text = (hex: string): string => Buffer.from(hex, "hex").toString();
+            assert.equal(text(answer.env), token(name), "it did get the sign-in");
+            assertNone(text(answer.args), agent.name);
+        }
+        const request = { workspace: newWorkspace("arguments"), readable: [], hidden: [] };
+        const access = { signIn: claudeSignIn, config: path.join(home, ".claude.json"), env: names };
+        const made = createPrivateHome();
+        try {
+            const { argv, env } = landlocked(request, access, made, ["claude"]);
+            assert.equal(env.ANTHROPIC_API_KEY, token("ANTHROPIC_API_KEY"));
+            assertNone(argv.join("\0"), "the launcher");
+        } finally {
+            deletePrivateHome(made);
+        }
+        assertNone(bubblewrapped(request, access, ["claude"]).join("\0"), "bubblewrap");
+        assertNone([process.execPath, ...process.execArgv, ...process.argv].join("\0"), "the harness");
+    } finally {
+        names.forEach((name, index) => {
+            if (before[index] === undefined) delete process.env[name];
+            else process.env[name] = before[index];
+        });
+    }
 });
 
 test("it can work in its workspace, in a temporary folder of its own, and with a shell", { skip }, async () => {
