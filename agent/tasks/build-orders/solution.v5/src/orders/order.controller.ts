@@ -5,39 +5,42 @@ import {
     StatusCode,
     controller,
     inject,
-} from "@expressots/core/next";
+    type Input,
+} from "@expressots/core";
 import { CreateOrderUseCase } from "./create-order.usecase";
 import {
     CreateOrderRequestSchema,
     OrderParamsSchema,
     OrderQuerySchema,
-    type CreateOrderRequestDTO,
-    type OrderParamsDTO,
-    type OrderQueryDTO,
 } from "./order.dto";
 import { OrderRepository, type Order } from "./order.repository";
+
+// A route's options in a const: Input<typeof Create> is the handler's type.
+const Create = {
+    public: true,
+    body: CreateOrderRequestSchema,
+    status: StatusCode.Created,
+};
+const List = { public: true, query: OrderQuerySchema };
+const One = { public: true, params: OrderParamsSchema };
 
 @controller("/orders")
 export class OrderController {
     private readonly createOrder = inject(CreateOrderUseCase);
     private readonly orders = inject(OrderRepository);
 
-    @POST("/", {
-        public: true,
-        body: CreateOrderRequestSchema,
-        status: StatusCode.Created,
-    })
-    create({ body }: { body: CreateOrderRequestDTO }): Order {
+    @POST("/", Create)
+    create({ body }: Input<typeof Create>): Order {
         return this.createOrder.execute(body);
     }
 
-    @GET("/", { public: true, query: OrderQuerySchema })
-    list({ query }: { query: OrderQueryDTO }): Order[] {
+    @GET("/", List)
+    list({ query }: Input<typeof List>): Order[] {
         return this.orders.list(query.userId);
     }
 
-    @GET("/:id", { public: true, params: OrderParamsSchema })
-    get({ params }: { params: OrderParamsDTO }): Order {
+    @GET("/:id", One)
+    get({ params }: Input<typeof One>): Order {
         const order = this.orders.find(params.id);
         if (!order) throw new AppError("No such order", StatusCode.NotFound);
         return order;

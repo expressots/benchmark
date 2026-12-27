@@ -155,7 +155,10 @@
         "source": "local",
         "base": "base-v5",
         "template": {
-            "dir": "templates/v5-preview",
+            "dir": [
+                "templates/starter",
+                "templates/v5-preview"
+            ],
             "files": [
                 ".env.example",
                 ".gitignore",

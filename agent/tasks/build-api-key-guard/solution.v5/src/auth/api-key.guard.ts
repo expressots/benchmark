@@ -5,7 +5,7 @@ import {
     provideSingleton,
     type Guard,
     type GuardContext,
-} from "@expressots/core/next";
+} from "@expressots/core";
 import { ENV } from "../env";
 import { sameToken } from "./token.authenticator";
 

@@ -46,9 +46,10 @@ test("node_modules is not committed, and what the agent changes is found, new fi
     write(path.join(dir, "src/app.ts"));
     fs.rmSync(path.join(dir, "test/users.spec.ts"));
     write(path.join(dir, ".env"), "API_KEY=x\n");
+    write(path.join(dir, ".env.local"));
     write(path.join(dir, "node_modules/dependency/other.js"));
     write(path.join(dir, "dist/src/main.js"));
-    assert.deepEqual(changedFiles(dir), [".env", "src/app.ts", "src/orders/order.module.ts", "test/users.spec.ts"]);
+    assert.deepEqual(changedFiles(dir), [".env", ".env.local", "src/app.ts", "src/orders/order.module.ts", "test/users.spec.ts"]);
 });
 
 test("a .env is made from .env.example with secrets of its own, and counts as changed only when the agent changes it", (t) => {

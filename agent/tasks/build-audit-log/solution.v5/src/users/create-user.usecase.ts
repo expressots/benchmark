@@ -1,4 +1,4 @@
-import { inject, provideSingleton } from "@expressots/core/next";
+import { inject, provideSingleton } from "@expressots/core";
 import { AuditLog } from "../audit/audit-log";
 import type { CreateUserRequestDTO } from "./user.dto";
 import { UserRepository, type User } from "./user.repository";

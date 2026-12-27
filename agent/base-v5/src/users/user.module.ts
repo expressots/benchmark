@@ -1,4 +1,4 @@
-import { createModule } from "@expressots/core/next";
+import { createModule } from "@expressots/core";
 import { UserController } from "./user.controller";
 
 // The repository needs no listing: @provideSingleton() binds it.

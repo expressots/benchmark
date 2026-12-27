@@ -4,10 +4,14 @@ import {
     StatusCode,
     controller,
     inject,
-} from "@expressots/core/next";
+    type Input,
+} from "@expressots/core";
 import { CreateUserUseCase } from "./create-user.usecase";
 import type { CreateUserRequestDTO } from "./user.dto";
 import { UserRepository, type User } from "./user.repository";
+
+// A route's options in a const: Input<typeof Create> is the handler's type.
+const Create = { public: true, status: StatusCode.Created };
 
 @controller("/users")
 export class UserController {
@@ -20,8 +24,8 @@ export class UserController {
         return this.users.list();
     }
 
-    @POST("/", { public: true, status: StatusCode.Created })
-    create({ body }: { body: unknown }): User {
+    @POST("/", Create)
+    create({ body }: Input<typeof Create>): User {
         return this.createUser.execute(body as CreateUserRequestDTO);
     }
 }
