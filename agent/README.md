@@ -97,7 +97,7 @@ git clone --branch main https://github.com/expressots/expressots ../expressots-5
 (cd ../expressots-5.0 && pnpm install --frozen-lockfile)
 ```
 
-**2. Check everything, for free.** No model runs. The first 20 lines must say `FAIL` (`none` changes nothing), the next 20 `PASS` (`reference`, with `npm test`), and the harness's tests must pass. The command stops at the first of the three that does not hold:
+**2. Check everything, for free.** No model runs, and it takes about 5 minutes. The first 20 lines must say `FAIL` (`none` changes nothing), the next 20 `PASS` (`reference`, with `npm test`), and the harness's tests must pass. The command stops at the first of the three that does not hold:
 
 ```sh
 npm run agent:gate:check
@@ -148,7 +148,7 @@ The prompts and the hidden checks are the same files for all four, and the check
 Against v5:
 
 - **Routes are closed by default.** The prompts of `build-update-endpoint`, `build-orders` and `build-audit-log` do not say who may call the new routes, and the checks call them without a token. A v5 agent that leaves them guarded, which is the framework's safe default, fails. On the others nothing is guarded until somebody adds a guard. If v5 fails a run with 401, read it with this in mind.
-- **The guidance is more than three times as long,** and is read with every request: 11,478 characters or so for v5 at `7d637934`, 3,345 for Express, 3,204 for Hono, 3,704 for NestJS. It is what a user gets, so it is part of what is measured.
+- **The guidance is more than three times as long,** and is read with every request: 11,476 characters for v5 at `7d637934`, 3,345 for Express, 3,204 for Hono, 3,704 for NestJS. It is what a user gets, so it is part of what is measured.
 - **More files.** The template's layout has a class for each use case, a repository and an entity, where the others have one service. `npm test` also runs `expressots check`.
 - **The model knows the others** from years of public code.
 
@@ -160,7 +160,7 @@ For v5:
 
 Against NestJS: its base has a unit test that lists the providers by hand, so in `build-audit-log` giving `UserService` a dependency breaks `npm test` until the test is changed too. The tests of the other three go through the application. Its `npm test` and `dev` also compile first.
 
-**The secrets in `task.json` are longer than in earlier runs.** `API_KEY`, `ADMIN_TOKEN` and `USER_TOKEN` had 14 to 18 characters. The v5 template and its guidance ask for at least 32, so an agent that did as told got an application that refused to start under the check. They now have 32 or more, for every framework. The agent never sees them, and no check compares their length, so earlier runs stand.
+**The secrets in `task.json` are longer than in earlier runs.** `API_KEY`, `ADMIN_TOKEN` and `USER_TOKEN` had 13 to 16 characters. The v5 template and its guidance ask for at least 32, so an agent that did as told got an application that refused to start under the check. They now have 32 or more, for every framework. The agent never sees them, and no check compares their length, so earlier runs stand.
 
 ## Measuring a change to the v5 preview
 
