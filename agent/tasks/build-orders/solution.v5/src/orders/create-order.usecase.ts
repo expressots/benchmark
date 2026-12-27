@@ -3,7 +3,7 @@ import {
     StatusCode,
     inject,
     provideSingleton,
-} from "@expressots/core/next";
+} from "@expressots/core";
 import { UserRepository } from "../users/user.repository";
 import type { CreateOrderRequestDTO } from "./order.dto";
 import { OrderRepository, type Order } from "./order.repository";

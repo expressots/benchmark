@@ -6,14 +6,18 @@ import {
     StatusCode,
     controller,
     inject,
-} from "@expressots/core/next";
+    type Input,
+} from "@expressots/core";
 import { Roles } from "../auth/roles";
-import {
-    UserParamsSchema,
-    type CreateUserRequestDTO,
-    type UserParamsDTO,
-} from "./user.dto";
+import { UserParamsSchema, type CreateUserRequestDTO } from "./user.dto";
 import { UserRepository, type User } from "./user.repository";
+
+// A route's options in a const: Input<typeof Create> is the handler's type.
+const Create = { public: true, status: StatusCode.Created };
+const Remove = {
+    params: UserParamsSchema,
+    guards: [Roles.require("admin")],
+};
 
 @controller("/users")
 export class UserController {
@@ -25,17 +29,14 @@ export class UserController {
         return this.users.list();
     }
 
-    @POST("/", { public: true, status: StatusCode.Created })
-    create({ body }: { body: unknown }): User {
+    @POST("/", Create)
+    create({ body }: Input<typeof Create>): User {
         const { name, email } = body as CreateUserRequestDTO;
         return this.users.add({ name, email });
     }
 
-    @DELETE("/:id", {
-        params: UserParamsSchema,
-        guards: [Roles.require("admin")],
-    })
-    remove({ params }: { params: UserParamsDTO }): void {
+    @DELETE("/:id", Remove)
+    remove({ params }: Input<typeof Remove>): void {
         if (!this.users.remove(params.id))
             throw new AppError("No such user", StatusCode.NotFound);
     }

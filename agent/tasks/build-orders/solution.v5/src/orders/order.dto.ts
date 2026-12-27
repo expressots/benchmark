@@ -15,9 +15,7 @@ export const CreateOrderRequestSchema = z.object({
 export type CreateOrderRequestDTO = z.infer<typeof CreateOrderRequestSchema>;
 
 export const OrderParamsSchema = z.object({ id: z.coerce.number().int() });
-export type OrderParamsDTO = z.infer<typeof OrderParamsSchema>;
 
 export const OrderQuerySchema = z.object({
     userId: z.coerce.number().int().optional(),
 });
-export type OrderQueryDTO = z.infer<typeof OrderQuerySchema>;
