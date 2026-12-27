@@ -341,15 +341,16 @@ An agent is added in [`harness/agents.ts`](harness/agents.ts): a command to star
 The agent sees the system, read-only, and of the home folder only its workspace, its own sign-in, and the Node installation. It cannot read this repository, so not the hidden checks and the reference fixes, and not a checkout of the framework's source. There are two ways to do that, and `--sandbox bubblewrap` or `--sandbox landlock` chooses one. Without the option, the harness tries bubblewrap and then Landlock, takes the first that works, and refuses when neither does.
 
 - **[bubblewrap](https://github.com/containers/bubblewrap)** gives the agent a file system of its own, in which the rest is not there, with a private `/tmp` and its own process tree. It has to be installed, and needs user namespaces, which some servers and containers turn off.
-- **[Landlock](https://docs.kernel.org/userspace-api/landlock.html)** is part of Linux and needs only `python3`. Use Linux 6.2 or later: before that, Landlock does not stop a program from emptying a file outside. [`harness/landlock.py`](harness/landlock.py) takes the rights away before it starts the agent.
+- **[Landlock](https://docs.kernel.org/userspace-api/landlock.html)** is part of Linux and needs only `python3`. Use Linux 6.2 or later: before that, Landlock does not stop a program from emptying a file outside. [`harness/landlock.py`](harness/landlock.py) takes the rights away before it starts the agent. It works on x86_64 and aarch64, and starts nothing on other machines.
 
 What differs under Landlock:
 
 - What is outside is **denied instead of invisible**: the agent can learn that a file exists, but not read, list or change it. That includes `/tmp`. Its temporary folder is another one, named in `TMPDIR`, so a command that writes to `/tmp` by name fails, which can cost the agent a turn.
-- It has **no process tree of its own**: it sees that other processes run, their command lines and status, and how many files they have open, but not their environment, folder or memory, nor which files those are or what is in them. Below version 6 of Landlock it can send signals to processes of the same user. When a run ends, all the agent started is ended with it.
+- It has **no process tree of its own**: it sees that other processes run, their command lines and status, and how many files they have open, but not their environment, folder or memory, nor which files those are or what is in them. When a run ends, all the agent started is ended with it.
+- It can **signal only what it started itself**. Landlock does that from its version 6 on, so on every version the launcher adds a seccomp filter: a system call that signals another process, or changes its limits or priority, waits until the launcher has said whether that process was started inside. For the harness, the launcher and everything else outside, the answer is "Operation not permitted". `kill -1`, which means every process, is always refused, and `pidfd_send_signal` does not exist inside, where programs use `kill` instead.
 - It gets **a home folder of its own for each run**, with a copy of its sign-in, and a short list of environment variables instead of all. A sign-in the run renewed is brought back, and the folder is deleted.
 
-**The network is open in both,** and so are Unix sockets that the user running the benchmark may use. Where that user can reach a Docker socket, an agent could get out through it, so do not run the benchmark there with an agent you do not trust.
+**The network is open in both,** and so are Unix sockets that the user running the benchmark may use. Where that user can reach a Docker socket, an agent could get out through it, so do not run the benchmark there with an agent you do not trust. The same goes for any service that ends or starts programs when asked, such as the user's systemd. Memory, processor time and disk space are shared too: an agent that uses them up can harm programs outside without a signal.
 
 Each run records in `sandbox` which of the two it was; runs without that field used bubblewrap. A series does not mix them.
 
@@ -376,6 +377,8 @@ The report turns it into a table of tool calls by task and framework. Runs recor
 A trace holds no file contents and no tool output. In commands, the bodies of here-documents, the values of `NAME=value` assignments, and anything that looks like a token or a password are replaced by `…`. That is done by pattern, so look over new results before publishing them.
 
 What the agent printed is kept in `.cache/transcripts/` on the machine that ran it and is not committed: it can contain paths, account details and everything the agent read.
+
+A harness that is stopped with Ctrl+C, SIGTERM or SIGHUP says by which signal, in which run and how long after it began. That run is not recorded, but what the agent had printed until then is kept in the same folder. SIGKILL leaves no time for either.
 
 ## Limits
 
