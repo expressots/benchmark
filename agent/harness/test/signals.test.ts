@@ -16,6 +16,7 @@ import { NEW_TOKEN, OLD_TOKEN, act, claudeSignIn, claudeText, newWorkspace, root
 const { agents, withoutSecrets } = await import("../agents.ts");
 const { ROOT, readJson } = await import("../lib.ts");
 const { trySandbox } = await import("../sandbox.ts");
+const { promptsId } = await import("../tasks.ts");
 
 const LAUNCHER = path.join(ROOT, "harness", "landlock.py");
 const skip = trySandbox("landlock") ?? false;
@@ -302,6 +303,33 @@ async function sendFromInside(name: string, targets: string, signals: string): P
         for (const child of [...helpers, harness.child]) child.kill("SIGKILL");
     }
 }
+
+test("a recorded run says it had the sentence, and a series from before it does not go on", { skip }, async () => {
+    const prompt = `fs.writeFileSync("answer.txt", "right"); return told;`;
+    const { agent, start } = smallBenchmark("told", prompt);
+    const first = start();
+    assert.equal(await first.ended, 0, first.output);
+    const [file] = filesIn(path.join(agent, "results", "runs"));
+    const recorded = readJson<Record<string, unknown>>(file);
+    const tasks = [{ id: "small", prompt }];
+    assert.equal(recorded.prompts, promptsId(tasks, "landlock"));
+
+    const again = start();
+    assert.equal(await again.ended, 0, again.output);
+    assert.match(again.output, /1 of 1 runs are recorded, 0 to do/);
+
+    // As a run from before the sentence recorded it.
+    write(file, quote({ ...recorded, prompts: promptsId(tasks) }));
+    const refused = start();
+    assert.equal(await refused.ended, 2, refused.output);
+    assert.match(refused.output, /The series "small" cannot go on: .*temporary files/);
+
+    // The report keeps the two apart, also in one series.
+    write(path.join(path.dirname(file), "after.json"), quote(recorded));
+    const report = spawnSync(process.execPath, [path.join(agent, "harness", "report.ts")], { encoding: "utf-8" });
+    assert.equal(report.status, 0, report.stderr);
+    assert.equal(report.stdout.match(/^## .*prompts \w+$/gm)?.length, 2, report.stdout);
+});
 
 test("a run in which the agent tries to end the harness is scored and recorded as usual", { skip }, async () => {
     const targets = "[harness, launcher, ...helpers].flatMap((pid) => [pid, -pid])";

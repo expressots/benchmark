@@ -16,7 +16,7 @@ export interface SeriesRun {
     sandboxed?: boolean;
     /** What confined the agent. None in runs from when that was always bubblewrap. */
     sandbox?: Sandbox;
-    /** Which text the prompts had (`promptsId`). None in runs from before it was recorded. */
+    /** What the agents were told (`promptsId`). None in runs from before it was recorded. */
     prompts?: string;
 }
 
@@ -90,7 +90,12 @@ export function seriesConflict(
         if (confinedBy(run) !== now.sandbox) {
             return `it was begun with ${confinedBy(run) ?? "no"} sandbox, and this is ${now.sandbox ?? "none"}`;
         }
-        if (run.prompts !== now.prompts) return "the prompts of the tasks have changed since it was begun";
+        if (run.prompts !== now.prompts) {
+            return (
+                "what the agent is told has changed since it was begun: the prompts of the tasks, " +
+                "or the sentence about temporary files that is added under Landlock"
+            );
+        }
         const framework = now.frameworks.find(({ label }) => label === run.framework.label);
         if (framework && canonical(framework) !== canonical(run.framework)) {
             return `${run.framework.label} was ${canonical(run.framework)} and is now ${canonical(framework)}`;

@@ -23,16 +23,16 @@ test("a stream gives the run's totals and its tool calls in order", () => {
     const { result, trace } = readClaudeStream(stream, { workspace });
     assert.equal(result?.num_turns, 9);
     assert.equal(result?.total_cost_usd, 0.0712);
-    const ok = (request: number, tool: string, input: string, resultChars: number, error = false) => ({
-        request, tool, input, resultChars, error,
+    const ok = (request: number, tool: string, input: string, resultChars: number, answer?: string) => ({
+        request, tool, input, resultChars, error: answer !== undefined, ...(answer === undefined ? {} : { answer }),
     });
     assert.deepEqual(trace.calls, [
         ok(1, "Read", "AGENTS.md", 29),
         ok(1, "Bash", "ls src && cat package.json", 14),
         ok(2, "Grep", "defineGuard in src", 16),
         ok(3, "Write", "src/admin.guard.ts", 30 + workspace.length + "/src/admin.guard.ts".length),
-        ok(4, "Edit", "src/users/users.controller.ts", 69, true),
-        ok(5, "Bash", "cd . && npm run check 2>&1 | tail -20", 48, true),
+        ok(4, "Edit", "src/users/users.controller.ts", 69, "<tool_use_error>String to replace not found in file.</tool_use_error>"),
+        ok(5, "Bash", "cd . && npm run check 2>&1 | tail -20", 48, "Exit code 1\nsrc/users/users.controller.ts: error"),
         ok(
             6,
             "Bash",
@@ -60,6 +60,41 @@ test("tokens are per request, with the output count from the end of the answer",
 test("no file contents and no values reach the trace", () => {
     const recorded = JSON.stringify(readClaudeStream(stream, { workspace }).trace);
     assert.doesNotMatch(recorded, /FILE.CONTENT|made-up-value|\/home\/dev/);
+});
+
+/** The recorded call of a tool that returned this. */
+const returned = (content: unknown, isError: boolean, secrets: string[] = []) => {
+    const events = [
+        { type: "assistant", message: { id: "m", content: [{ type: "tool_use", id: "t", name: "Bash", input: { command: "x" } }] } },
+        { type: "user", message: { content: [{ type: "tool_result", tool_use_id: "t", content, is_error: isError }] } },
+    ];
+    return readClaudeStream(events.map((event) => JSON.stringify(event)).join("\n"), { workspace, secrets }).trace.calls[0];
+};
+
+test("a call that failed keeps the beginning of its answer, and one that did not keeps none", () => {
+    const refused = "Exit code 1\n(eval):1: permission denied: /tmp/s.log";
+    assert.deepEqual(returned(refused, true), {
+        request: 1, tool: "Bash", input: "x", resultChars: refused.length, error: true, answer: refused,
+    });
+    assert.ok(!("answer" in returned(refused, false)));
+    assert.equal(returned([{ type: "text", text: "a" }, { type: "image" }, { type: "text", text: "b" }], true).answer, "a\nb");
+    assert.equal(returned(undefined, true).answer, "");
+
+    const long = returned("x".repeat(30_000), true);
+    assert.equal(long.resultChars, 30_000);
+    assert.equal(long.answer, `${"x".repeat(199)}…`);
+});
+
+test("secrets and the workspace are taken out of a failed call's answer, also where it is cut", () => {
+    assert.equal(
+        returned(`Exit code 1\nADMIN_TOKEN=hunter22\nplainvalue in ${workspace}/src/a.ts`, true, ["plainvalue"]).answer,
+        "Exit code 1\nADMIN_TOKEN=…\n… in src/a.ts",
+    );
+    for (const secret of ["sk-ant-hunter22hunter22", "plainvalue-hunter22"]) {
+        const { answer } = returned(`${"x ".repeat(95)}${secret} and more text than there is room for`, true, ["plainvalue-hunter22"]);
+        assert.ok(answer!.length <= 200);
+        assert.doesNotMatch(answer!, /sk-|plain|hunter/);
+    }
 });
 
 test("a run that was stopped keeps what it did until then", () => {

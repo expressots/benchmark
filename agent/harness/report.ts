@@ -18,7 +18,7 @@ interface Run {
     startedAt: string;
     /** The series of rounds it belongs to, when it was run with --rounds. */
     series?: string;
-    /** Which text the prompts had. None in runs from before 27 December 2026. */
+    /** What the agent was told (`promptsId`). None in runs from before 27 December 2026. */
     prompts?: string;
     pass: boolean;
     durationMs: number;
@@ -71,7 +71,7 @@ if (measured.length === 0) {
 } else {
     const head = "Passed | Turns | Tokens | Output tokens | Time | Cost per run |";
     const rule = "--- | --- | --- | --- | --- | --- |";
-    // Every figure is within one section, so none mixes two texts of a prompt.
+    // Every figure is within one section, so none mixes runs that were told different things.
     const byAgent = groupBy(
         measured,
         (run) =>

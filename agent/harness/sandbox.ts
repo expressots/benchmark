@@ -297,6 +297,8 @@ export function landlocked(
             TMPDIR: made.tmp,
             // Claude Code does not follow TMPDIR for the files of its shell.
             CLAUDE_CODE_TMPDIR: made.tmp,
+            // Nor does zsh for its here-documents, which it writes to /tmp/zsh… otherwise.
+            TMPPREFIX: path.join(made.tmp, "zsh"),
             npm_config_cache: path.join(made.tmp, "npm-cache"),
         },
     };

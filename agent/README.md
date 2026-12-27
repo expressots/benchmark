@@ -243,7 +243,7 @@ rm -rf agent/.cache/runs agent/.cache/frameworks/v5-main agent/.cache/frameworks
 ### While it runs
 
 - **After a stop,** give the command of step 5 again, in a new terminal after the three lines of step 2. It counts the runs of the series in `agent/results/runs/` and goes on with the rest; `--plan` shows what that is. A run you interrupt is not recorded and is done again. If the agent itself ends with an error, such as a used-up limit, the command stops and does not record that run.
-- **What must stay the same in a series:** the agent, its version, the model, the sandbox, the prompts and the installed framework. The command refuses to go on when one of them changed. `DISABLE_AUTOUPDATER=1` keeps Claude Code from updating itself between two runs. So keep the worktrees and `agent/.cache/frameworks` until the series is complete. Do not change a guidance file or a starting project during a series either: that is not detected.
+- **What must stay the same in a series:** the agent, its version, the model, the sandbox, the prompts, with [what the harness adds to them](#what-the-agent-can-see), and the installed framework. The command refuses to go on when one of them changed. `DISABLE_AUTOUPDATER=1` keeps Claude Code from updating itself between two runs. So keep the worktrees and `agent/.cache/frameworks` until the series is complete. Do not change a guidance file or a starting project during a series either: that is not detected.
 - **Order.** In a round, the frameworks run a task one after the other before the next task begins, so what is compared is minutes apart. Which framework goes first moves on by one with each task and each round. What drifts during the session therefore falls on all of them alike.
 - **Disk.** Every run leaves its workspace, about 160 MB, in `agent/.cache/runs/`: 20 GB for 125 runs, and 8 GB for the 50 dry runs of step 3. The harness does not read them afterwards. The three worktrees take about 2 GB.
 - **The model is pinned** with its full name. An alias such as `sonnet` may name a newer model from one day to the next, and then two halves of a series would measure two models. `claude-sonnet-5-5` is the model of the recorded v5 and Express runs, so the cost below comes from it too.
@@ -353,7 +353,7 @@ The agent sees the system, read-only, and of the home folder only its workspace,
 
 What differs under Landlock:
 
-- What is outside is **denied instead of invisible**: the agent can learn that a file exists, but not read, list or change it. That includes `/tmp`. Its temporary folder is another one, named in `TMPDIR`, so a command that writes to `/tmp` by name fails, which can cost the agent a turn.
+- What is outside is **denied instead of invisible**: the agent can learn that a file exists, but not read, list or change it. That includes `/tmp`. Its temporary folder is another one, named in `TMPDIR`, so a command that writes to `/tmp` by name fails, which can cost the agent a turn. So that no run loses one by chance, the harness adds one sentence to the prompt, the same for every framework and task: "Temporary files go in $TMPDIR; /tmp is not writable." Under bubblewrap and without a sandbox it adds nothing. The `prompts` of a run covers the sentence, so runs that had it are told apart from Landlock runs from before it: the report does not mix them, and a series begun without it does not go on. Here-documents in zsh, which does not follow `TMPDIR`, are sent there with `TMPPREFIX`.
 - It has **no process tree of its own**: it sees that other processes run, their command lines and status, and how many files they have open, but not their environment, folder or memory, nor which files those are or what is in them. When a run ends, all the agent started is ended with it.
 - It can **signal only what it started itself**. Landlock does that from its version 6 on, so on every version the launcher adds a seccomp filter: a system call that signals another process, or changes its limits or priority, waits until the launcher has said whether that process was started inside. For the harness, the launcher and everything else outside, the answer is "Operation not permitted". `kill -1`, which means every process, is always refused, and `pidfd_send_signal` does not exist inside, where programs use `kill` instead.
 - It gets **a home folder of its own for each run**, with a copy of its sign-in, and a short list of environment variables instead of all. A sign-in the run renewed is brought back, and the folder is deleted.
@@ -377,12 +377,12 @@ One JSON file per run in `results/runs/`. `node agent/harness/report.ts` summari
 
 A run of Claude Code also has a `trace`, which says what the agent did on the way:
 
-- `trace.calls`: each tool call in order, with the tool, a summary of its input (the file path, the pattern, or the command, at most 200 characters), the size of its result in characters, whether it failed, and the request to the model it came from.
+- `trace.calls`: each tool call in order, with the tool, a summary of its input (the file path, the pattern, or the command, at most 200 characters), the size of its result in characters, whether it failed, and the request to the model it came from. A call that failed also has `answer`, the first 200 characters of what the tool returned, which says why. Runs from before that field have only `error`. A command that fails in the background, such as `(npm start >/tmp/log &)`, does not count as failed for Claude Code, so it has no `answer`.
 - `trace.requests`: the tokens of each request to the model, in order.
 
 The report turns it into a table of tool calls by task and framework. Runs recorded before the trace existed are left out of that table. Codex runs have no trace.
 
-A trace holds no file contents and no tool output. In commands, the bodies of here-documents, the values of `NAME=value` assignments, and anything that looks like a token or a password are replaced by `…`. That is done by pattern, so look over new results before publishing them.
+A trace holds no file contents and no tool output, except in the `answer` of a call that failed. In commands, the bodies of here-documents, the values of `NAME=value` assignments, and anything that looks like a token or a password are replaced by `…`, and an `answer` is treated in the same way. That is done by pattern, so look over new results before publishing them.
 
 What the agent printed is kept in `.cache/transcripts/` on the machine that ran it and is not committed: it can contain paths, account details and everything the agent read.
 

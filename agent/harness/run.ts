@@ -97,7 +97,7 @@ const frameworks = prepareFrameworks(values.framework.split(","), { repos: value
 const harnessCommit =
     sh("git", ["rev-parse", "--short", "HEAD"], { cwd: import.meta.dirname }).stdout.trim() || "uncommitted";
 const agentVersion = agent.version();
-const prompts = promptsId();
+const prompts = promptsId(loadTasks(), sandbox);
 if (realAgent) console.log(sandbox ? `The agent is confined with ${sandbox}.` : "The agent is not confined.");
 
 let attempts = 0;
