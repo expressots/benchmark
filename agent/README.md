@@ -73,7 +73,7 @@ node agent/harness/run.ts --framework v5-preview-local --repo ../expressots --ag
 
 `v5-main` is the v5 preview as it stands on the framework's `main` at commit `eb2a4c351`, 32 commits after 4.6.0, packed from a checkout. Starting project, guidance and known fixes are those of `v5-preview-4.6.0`: `templates/v5-preview` is the same at both commits.
 
-`expressots-5.0` is ExpressoTS 5.0 as it is on the framework's `main`, where `@expressots/core` itself is v5, packed from a checkout. Its starting project is made from the checkout's `templates/v5-preview` at the install: `template.files` in `frameworks.json` are taken from it word for word, with `AGENTS.md`, `src/auth/`, `src/env.ts` and the npm scripts among them, and [`base-v5`](base-v5) replaces the application with the users API of every other base. `template.omit` names what is left out: the README, and the template's own examples (health, audit log, metrics, events, finding and deleting a user), several of which would answer a task. The guidance is therefore always that of the measured commit. When the template gets a new file, or loses one that is taken, the install stops and names it. As `expressots new` does, the harness writes a `.env` from `.env.example` with random values. Its series is [below](#the-comparison-that-decides-about-50).
+`expressots-5.0` is ExpressoTS 5.0 as it is on the framework's `main`, where `@expressots/core` itself is v5, packed from a checkout. Its starting project is made from the checkout's `templates/v5-preview` at the install: `template.files` in `frameworks.json` are taken from it word for word, with `AGENTS.md`, the `docs/agents.md` it points to, `src/auth/`, `src/env.ts` and the npm scripts among them, and [`base-v5`](base-v5) replaces the application with the users API of every other base. It is written as the template is since [#1264](https://github.com/expressots/expressots/pull/1264): the controller calls the repository, and there is no use case, because the template keeps one only for a route that does more than one thing. `template.omit` names what is left out: the README, and the template's own examples (health, audit log, metrics, the use case that also publishes an event), several of which would answer a task. Finding and deleting a user, which the template has in its controller and repository, are not in the base's either. The guidance is therefore always that of the measured commit. When the template gets a new file, or loses one that is taken, the install stops and names it. As `expressots new` does, the harness writes a `.env` from `.env.example` with random values. Its series is [below](#the-comparison-that-decides-about-50).
 
 An entry with `variantOf` is a **variant** of another entry, its baseline, and gives only what differs from it. `scripts` changes npm scripts of the starting project. A variant that gives neither `source`, `version`, `base` nor `packages` runs on its baseline's install, and so on its baseline's checkout. A variant with an install of its own starts from its baseline's lockfile, so both get the same versions of all other packages. The harness compares the two lockfiles after the install, and says so or lists what differs. Such a variant needs its baseline in the same command, or installed before.
 
@@ -129,6 +129,15 @@ Under "Frameworks against Express" it states for each framework the number of ru
 
 [While it runs](#while-it-runs) holds here too. Do not pull in `../expressots-5.0` before the series is complete: the command refuses to mix two commits. To measure a later `main`, pull, install, and give the series another name: `npm run agent:gate -- --series v5-gate-2`. The runs leave about 20 GB in `agent/.cache/runs/`, and the check 8 GB, which can be deleted once it has passed.
 
+### Runs from before the smaller template
+
+The starting project of `expressots-5.0` changed on 27 December 2026, with the framework's commit `6fcdc8cca`: `src/users` has 4 files instead of 7, `AGENTS.md` is half as long, and `docs/agents.md` is new. **Runs of `expressots-5.0` from before that are not comparable with later ones.** The goal that is published is therefore measured in a new series, with all four frameworks in it. Where `v5-gate` was already begun, add `--series v5-gate-2` in steps 3 and 4:
+
+```sh
+npm run agent:gate -- --series v5-gate-2 --plan
+npm run agent:gate -- --series v5-gate-2
+```
+
 ### Where the price comes from
 
 Recorded runs of the build tasks with `claude-sonnet-5-5`, means for one run:
@@ -152,15 +161,14 @@ The prompts and the hidden checks are the same files for all four, and the check
 Against v5:
 
 - **Routes are closed by default.** A v5 agent has to mark a new open route as public, and on the others there is nothing to do. The prompts now ask for open routes, so this is work the framework asks for and no longer a trap.
-- **The guidance is more than three times as long,** and is read with every request: 11,476 characters for v5 at `7d637934`, 3,345 for Express, 3,204 for Hono, 3,704 for NestJS. It is what a user gets, so it is part of what is measured.
-- **More files.** The template's layout has a class for each use case, a repository and an entity, where the others have one service. `npm test` also runs `expressots check`.
+- **The guidance is more than one and a half times as long,** and is read with every request: 5,714 characters for v5 at `6fcdc8cca`, 3,345 for Express, 3,204 for Hono, 3,704 for NestJS. It points to `docs/agents.md`, another 8,697 characters, which costs only the agent that opens it. It is what a user gets, so it is part of what is measured.
+- **More files.** The template's layout has a controller, a repository, a DTO and a module for users, where Express and Hono have two files and NestJS has two and the application's module. `npm test` also runs `expressots check`.
 - **The model knows the others** from years of public code.
 
 For v5:
 
 - **It starts with authentication.** The template has a Bearer token authenticator with two roles, and a validated environment. The others write that themselves in `build-admin-delete`, and part of it in `build-api-key-guard`.
 - **Its guidance is a product's; theirs was written for this benchmark,** in the same style and shorter.
-- **The base repository has a `find` by id,** as the template's has and the guidance names. The other bases have none.
 
 Against NestJS: its base has a unit test that lists the providers by hand, so in `build-audit-log` giving `UserService` a dependency breaks `npm test` until the test is changed too. The tests of the other three go through the application. Its `npm test` and `dev` also compile first.
 

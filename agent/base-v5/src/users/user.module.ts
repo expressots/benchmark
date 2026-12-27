@@ -1,5 +1,5 @@
 import { createModule } from "@expressots/core/next";
 import { UserController } from "./user.controller";
 
-// Use cases and the repository need no listing: @provideSingleton() binds them.
+// The repository needs no listing: @provideSingleton() binds it.
 export const UserModule = createModule([UserController]);

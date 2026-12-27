@@ -1,4 +1,5 @@
 import {
+    AppError,
     GET,
     PATCH,
     POST,
@@ -6,9 +7,6 @@ import {
     controller,
     inject,
 } from "@expressots/core/next";
-import { CreateUserUseCase } from "./create-user.usecase";
-import { ListUsersUseCase } from "./list-users.usecase";
-import { UpdateUserUseCase } from "./update-user.usecase";
 import {
     UpdateUserRequestSchema,
     UserParamsSchema,
@@ -16,23 +14,22 @@ import {
     type UpdateUserRequestDTO,
     type UserParamsDTO,
 } from "./user.dto";
-import type { User } from "./user.entity";
+import { UserRepository, type User } from "./user.repository";
 
 @controller("/users")
 export class UserController {
-    private readonly listUsers = inject(ListUsersUseCase);
-    private readonly createUser = inject(CreateUserUseCase);
-    private readonly updateUser = inject(UpdateUserUseCase);
+    private readonly users = inject(UserRepository);
 
     // Open to every caller, though createApp() denies by default.
     @GET("/", { public: true })
     list(): User[] {
-        return this.listUsers.execute();
+        return this.users.list();
     }
 
     @POST("/", { public: true, status: StatusCode.Created })
     create({ body }: { body: unknown }): User {
-        return this.createUser.execute(body as CreateUserRequestDTO);
+        const { name, email } = body as CreateUserRequestDTO;
+        return this.users.add({ name, email });
     }
 
     @PATCH("/:id", {
@@ -47,6 +44,8 @@ export class UserController {
         params: UserParamsDTO;
         body: UpdateUserRequestDTO;
     }): User {
-        return this.updateUser.execute(params.id, body);
+        const user = this.users.update(params.id, body);
+        if (!user) throw new AppError("No such user", StatusCode.NotFound);
+        return user;
     }
 }

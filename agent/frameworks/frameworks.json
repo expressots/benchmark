@@ -161,6 +161,7 @@
                 ".gitignore",
                 ".prettierrc",
                 "AGENTS.md",
+                "docs/agents.md",
                 "expressots.config.ts",
                 "jest.config.ts",
                 "package.json",
@@ -177,8 +178,7 @@
                 "src/common/timing.interceptor.ts",
                 "src/health.controller.ts",
                 "src/providers/metrics.provider.ts",
-                "src/users/delete-user.usecase.ts",
-                "src/users/find-user.usecase.ts",
+                "src/users/create-user.usecase.ts",
                 "src/users/user-created.event.ts",
                 "test/app.spec.ts"
             ]

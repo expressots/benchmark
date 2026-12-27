@@ -18,9 +18,15 @@ export class ApiKeyGuard implements Guard {
     check({ request }: GuardContext): boolean {
         const key = request.headers.get("x-api-key");
         if (!key)
-            throw new AppError("An API key is required", StatusCode.Unauthorized);
+            throw new AppError(
+                "An API key is required",
+                StatusCode.Unauthorized,
+            );
         if (!sameToken(key, this.env.API_KEY))
-            throw new AppError("The API key is not valid", StatusCode.Forbidden);
+            throw new AppError(
+                "The API key is not valid",
+                StatusCode.Forbidden,
+            );
         return true;
     }
 }
