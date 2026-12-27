@@ -60,6 +60,7 @@ def attempt(action):
         return errno.errorcode[error.errno]
 queued = struct.pack("iii116x", 0, 0, -1)
 file = socket.socket()
+nice = os.nice(0)  # As it is: a lower one would be refused without the filter too.
 results = {}
 for pid in map(int, sys.argv[1:]):
     results[pid] = {
@@ -77,8 +78,8 @@ for pid in map(int, sys.argv[1:]):
         "owner by FIOSETOWN": attempt(lambda: fcntl.ioctl(file, 0x8901, struct.pack("i", pid))),
         "owner by SIOCSPGRP": attempt(lambda: fcntl.ioctl(file, 0x8902, struct.pack("i", pid))),
         "prlimit": call(302, 261, pid, 7, 0, 0),
-        "setpriority": call(141, 140, 0, pid, 0),
-        "setpriority of group": call(141, 140, 1, pid, 0),
+        "setpriority": call(141, 140, 0, pid, nice),
+        "setpriority of group": call(141, 140, 1, pid, nice),
         "ioprio_set": call(251, 30, 1, pid, 0),
         "sched_setaffinity": call(203, 122, pid, 0, 0),
         "sched_setscheduler": call(144, 119, pid, 0, struct.pack("i", 0)),
@@ -86,7 +87,7 @@ for pid in map(int, sys.argv[1:]):
 results["all"] = {
     "kill": call(62, 129, -1, 0),
     "kill, upper half clear": call(62, 129, 0xffffffff, 0),
-    "setpriority of user": call(141, 140, 2, 0, 0),
+    "setpriority of user": call(141, 140, 2, 0, nice),
     "a listener of its own": call(317, 277, 1, 1 << 3, struct.pack("HxxxxxxP", 0, 0)),
 }
 results["by file"] = call(424, 424, 0, 0, 0, 0)
