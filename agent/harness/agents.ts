@@ -10,6 +10,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { overlay, runGroup, sh } from "./lib.ts";
 import type { Task } from "./tasks.ts";
+import { writeEnv } from "./workspace.ts";
 import { type Trace, readClaudeStream, readTokens, secretValues } from "./trace.ts";
 
 export interface AgentOutcome {
@@ -115,6 +116,9 @@ export const agents: Record<string, Agent> = {
         version: () => "-",
         run: async (request) => {
             overlay(request.solutionDir, request.workspace);
+            // A fix that adds a variable names it in .env.example: a value for
+            // .env is made here, so that none has to be in this repository.
+            writeEnv(request.workspace);
             return untimed();
         },
     },

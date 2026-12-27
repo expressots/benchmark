@@ -38,6 +38,7 @@ for (const [solution, refused] of Object.entries(REFUSED)) {
                 scripts: {},
                 guidanceFile: path.join(ROOT, "frameworks", entry.guidance),
                 dev: ["node_modules/.bin/tsx", "src/main.ts"],
+                prod: ["dist/src/main.js"],
                 readable: [],
                 resolved: { source: "local" },
             };

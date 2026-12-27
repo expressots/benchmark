@@ -30,6 +30,7 @@ test("node_modules is not committed, and what the agent changes is found, new fi
         scripts: {},
         guidanceFile: path.join(ROOT, "frameworks", "AGENTS.v5-preview.md"),
         dev: [],
+        prod: [],
         readable: [],
         resolved: { source: "npm" },
     };
@@ -48,4 +49,27 @@ test("node_modules is not committed, and what the agent changes is found, new fi
     write(path.join(dir, "node_modules/dependency/other.js"));
     write(path.join(dir, "dist/src/main.js"));
     assert.deepEqual(changedFiles(dir), [".env", "src/app.ts", "src/orders/order.module.ts", "test/users.spec.ts"]);
+});
+
+test("a .env is made from .env.example with secrets of its own, and counts as changed only when the agent changes it", (t) => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "benchmark-workspace-"));
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    const [base, install] = [path.join(root, "base"), path.join(root, "install")];
+    fs.mkdirSync(base);
+    fs.mkdirSync(path.join(install, "node_modules"), { recursive: true });
+    fs.writeFileSync(path.join(install, "package.json"), "{}");
+    fs.writeFileSync(path.join(base, ".gitignore"), ".env\nnode_modules/\n");
+    fs.writeFileSync(path.join(base, ".env.example"), "# How to\nPORT=3000\nA=replace-me\nB=replace-me\n");
+    const framework: Framework = {
+        label: "test", dir: install, base, solutions: [], scripts: {}, dev: [], prod: [], readable: [],
+        guidanceFile: path.join(ROOT, "frameworks", "AGENTS.v5-preview.md"),
+        resolved: { source: "npm" },
+    };
+    const dir = createWorkspace(framework, loadTasks("build-orders")[0], "run", root);
+    const env = fs.readFileSync(path.join(dir, ".env"), "utf-8");
+    const [, a, b] = env.match(/^# How to\nPORT=3000\nA=([0-9a-f]{64})\nB=([0-9a-f]{64})\n$/) ?? [];
+    assert.ok(a && b && a !== b, "each placeholder gets a value of its own");
+    assert.deepEqual(changedFiles(dir), []);
+    fs.appendFileSync(path.join(dir, ".env"), "C=1\n");
+    assert.deepEqual(changedFiles(dir), [".env"]);
 });
