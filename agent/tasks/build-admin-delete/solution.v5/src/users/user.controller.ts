@@ -1,4 +1,5 @@
 import {
+    AppError,
     DELETE,
     GET,
     POST,
@@ -7,31 +8,27 @@ import {
     inject,
 } from "@expressots/core/next";
 import { Roles } from "../auth/roles";
-import { CreateUserUseCase } from "./create-user.usecase";
-import { DeleteUserUseCase } from "./delete-user.usecase";
-import { ListUsersUseCase } from "./list-users.usecase";
 import {
     UserParamsSchema,
     type CreateUserRequestDTO,
     type UserParamsDTO,
 } from "./user.dto";
-import type { User } from "./user.entity";
+import { UserRepository, type User } from "./user.repository";
 
 @controller("/users")
 export class UserController {
-    private readonly listUsers = inject(ListUsersUseCase);
-    private readonly createUser = inject(CreateUserUseCase);
-    private readonly deleteUser = inject(DeleteUserUseCase);
+    private readonly users = inject(UserRepository);
 
     // Open to every caller, though createApp() denies by default.
     @GET("/", { public: true })
     list(): User[] {
-        return this.listUsers.execute();
+        return this.users.list();
     }
 
     @POST("/", { public: true, status: StatusCode.Created })
     create({ body }: { body: unknown }): User {
-        return this.createUser.execute(body as CreateUserRequestDTO);
+        const { name, email } = body as CreateUserRequestDTO;
+        return this.users.add({ name, email });
     }
 
     @DELETE("/:id", {
@@ -39,6 +36,7 @@ export class UserController {
         guards: [Roles.require("admin")],
     })
     remove({ params }: { params: UserParamsDTO }): void {
-        this.deleteUser.execute(params.id);
+        if (!this.users.remove(params.id))
+            throw new AppError("No such user", StatusCode.NotFound);
     }
 }

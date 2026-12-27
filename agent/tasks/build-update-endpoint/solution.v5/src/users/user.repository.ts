@@ -1,5 +1,10 @@
 import { provideSingleton } from "@expressots/core/next";
-import type { User } from "./user.entity";
+
+export interface User {
+    id: number;
+    name: string;
+    email: string;
+}
 
 /** Users, kept in memory once per application, so they last between requests. */
 @provideSingleton()
@@ -9,10 +14,6 @@ export class UserRepository {
 
     list(): User[] {
         return [...this.users.values()];
-    }
-
-    find(id: number): User | undefined {
-        return this.users.get(id);
     }
 
     add(fields: Omit<User, "id">): User {

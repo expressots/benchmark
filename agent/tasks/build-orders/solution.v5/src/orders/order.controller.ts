@@ -15,8 +15,7 @@ import {
     type OrderParamsDTO,
     type OrderQueryDTO,
 } from "./order.dto";
-import type { Order } from "./order.entity";
-import { OrderRepository } from "./order.repository";
+import { OrderRepository, type Order } from "./order.repository";
 
 @controller("/orders")
 export class OrderController {

@@ -1,5 +1,16 @@
 import { provideSingleton } from "@expressots/core/next";
-import type { Order } from "./order.entity";
+
+export interface OrderItem {
+    sku: string;
+    quantity: number;
+}
+
+export interface Order {
+    id: number;
+    userId: number;
+    items: OrderItem[];
+    itemCount: number;
+}
 
 /** Orders, kept in memory once per application. */
 @provideSingleton()

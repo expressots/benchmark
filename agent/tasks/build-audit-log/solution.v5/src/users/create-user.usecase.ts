@@ -1,9 +1,9 @@
 import { inject, provideSingleton } from "@expressots/core/next";
 import { AuditLog } from "../audit/audit-log";
 import type { CreateUserRequestDTO } from "./user.dto";
-import type { User } from "./user.entity";
-import { UserRepository } from "./user.repository";
+import { UserRepository, type User } from "./user.repository";
 
+/** A use case, because it does more than one thing: it stores, then records. */
 @provideSingleton()
 export class CreateUserUseCase {
     private readonly users = inject(UserRepository);
