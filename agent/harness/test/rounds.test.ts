@@ -57,14 +57,20 @@ test("a change to any prompt changes what the runs record", () => {
 
 test("a series is refused another agent, model, sandbox or build", () => {
     const now = {
-        agent: "claude", version: "2.1", model: MODEL, sandboxed: true, prompts: "aaaa",
+        agent: "claude", version: "2.1", model: MODEL, sandbox: "bubblewrap" as const, prompts: "aaaa",
         frameworks: [{ label: "base", core: "4.6.0", source: "npm", commit: undefined }],
     };
     assert.equal(seriesConflict([], now), undefined);
     assert.equal(seriesConflict([run("base", "a"), run("t9", "a")], now), undefined);
     assert.match(seriesConflict([run("base", "a")], { ...now, version: "2.2" })!, /2\.1.*2\.2/);
     assert.match(seriesConflict([run("base", "a")], { ...now, model: "claude-sonnet-5-6" })!, /model/);
-    assert.match(seriesConflict([run("base", "a")], { ...now, sandboxed: false })!, /sandbox/);
+    assert.match(seriesConflict([run("base", "a")], { ...now, sandbox: undefined })!, /sandbox/);
+    // A run without the field is from when bubblewrap was the only one.
+    assert.match(seriesConflict([run("base", "a")], { ...now, sandbox: "landlock" })!, /bubblewrap.*landlock/);
+    const landlock = run("base", "a", { sandbox: "landlock" });
+    assert.equal(seriesConflict([landlock], { ...now, sandbox: "landlock" }), undefined);
+    assert.match(seriesConflict([landlock, run("t1", "a")], now)!, /landlock.*bubblewrap/);
+    assert.match(seriesConflict([run("base", "a", { sandboxed: false })], now)!, /no sandbox/);
     assert.match(seriesConflict([run("base", "a")], { ...now, prompts: "bbbb" })!, /prompts/);
     assert.match(seriesConflict([run("base", "a", { prompts: undefined })], now)!, /prompts/);
     const rebuilt = run("base", "a", { framework: { label: "base", core: "4.6.0", source: "npm", commit: "abc" } });

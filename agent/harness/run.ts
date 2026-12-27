@@ -13,6 +13,7 @@ import { agents } from "./agents.ts";
 import { type Framework, prepareFrameworks, solutionFor } from "./frameworks.ts";
 import { CACHE, RESULTS, readJson, sh, writeJson } from "./lib.ts";
 import { type SeriesRun, remaining, schedule, seriesConflict, unusable } from "./rounds.ts";
+import { type Sandbox, chooseSandbox, tryProgram } from "./sandbox.ts";
 import { npmTest, score } from "./score.ts";
 import { type Task, loadTasks, promptsId } from "./tasks.ts";
 import { changedFiles, createWorkspace } from "./workspace.ts";
@@ -29,6 +30,7 @@ const { values } = parseArgs({
         plan: { type: "boolean", default: false },
         repo: { type: "string", multiple: true, default: [] },
         timeout: { type: "string", default: "900" },
+        sandbox: { type: "string" },
         "no-sandbox": { type: "boolean", default: false },
         "dry-run": { type: "boolean", default: false },
         "npm-test": { type: "boolean", default: false },
@@ -45,7 +47,7 @@ if (!values.framework) {
         "Usage: node agent/harness/run.ts --framework <label>[,<label>] [--agent <name>] [--model <name>] " +
             "[--task all|<id>[,<id>]] [--runs <n> | --rounds <n> --series <name> [--plan]] " +
             "[--repo [<label>=]<expressots checkout>]... [--timeout <seconds>] " +
-            "[--no-sandbox] [--dry-run] [--npm-test]",
+            "[--sandbox bubblewrap|landlock | --no-sandbox] [--dry-run] [--npm-test]",
     );
 }
 
@@ -53,9 +55,21 @@ const agent = agents[values.agent!];
 if (!agent) refuse(`Unknown agent "${values.agent}". Known: ${Object.keys(agents).join(", ")}`);
 
 const realAgent = agent.name !== "none" && agent.name !== "reference";
-const sandbox = realAgent && !values["no-sandbox"];
-if (sandbox && sh("bwrap", ["--version"]).status !== 0) {
-    refuse("bubblewrap (bwrap) is not installed. Install it, or pass --no-sandbox to let the agent run unconfined.");
+if (values.sandbox !== undefined && values["no-sandbox"]) refuse("Pass --sandbox or --no-sandbox, not both.");
+if (values.sandbox !== undefined && !realAgent) refuse(`--sandbox goes with an agent that runs. "${agent.name}" does not.`);
+/** The checkouts of the framework, which the agent must not see. */
+const checkouts = values.repo.map((repo) => path.resolve(repo.slice(repo.indexOf("=") + 1)));
+let sandbox: Sandbox | undefined;
+if (realAgent && !values["no-sandbox"]) {
+    try {
+        sandbox = chooseSandbox(values.sandbox);
+    } catch (error) {
+        refuse((error as Error).message);
+    }
+}
+if (sandbox === "landlock") {
+    const problem = tryProgram(agent.name, checkouts);
+    if (problem) refuse(`${agent.name} does not start when it is confined with Landlock: ${problem}`);
 }
 if (values["npm-test"] && agent.name !== "reference") {
     refuse("--npm-test runs `npm test` on the known fixes, so it goes with --agent reference.");
@@ -84,6 +98,7 @@ const harnessCommit =
     sh("git", ["rev-parse", "--short", "HEAD"], { cwd: import.meta.dirname }).stdout.trim() || "uncommitted";
 const agentVersion = agent.version();
 const prompts = promptsId();
+if (realAgent) console.log(sandbox ? `The agent is confined with ${sandbox}.` : "The agent is not confined.");
 
 let attempts = 0;
 let failures = 0;
@@ -101,6 +116,7 @@ async function attempt(framework: Framework, task: Task, n: number): Promise<str
         timeoutMs: Number(values.timeout) * 1000,
         sandbox,
         readable: framework.readable,
+        hidden: checkouts,
         solutionDir: solutionFor(framework, task)!,
     });
     if (record && outcome.raw) {
@@ -129,7 +145,8 @@ async function attempt(framework: Framework, task: Task, n: number): Promise<str
             prompts,
             framework: { label: framework.label, ...framework.resolved },
             agent: { name: agent.name, version: agentVersion, model: outcome.model ?? values.model },
-            sandboxed: sandbox,
+            sandboxed: sandbox !== undefined,
+            sandbox,
             startedAt: stamp,
             pass: result.pass,
             compiles: result.compiles,
@@ -183,7 +200,7 @@ async function runRounds(count: number): Promise<void> {
         agent: agent.name,
         version: agentVersion,
         model: values.model,
-        sandboxed: sandbox,
+        sandbox,
         prompts,
         frameworks: frameworks.map(({ label, resolved }) => ({ label, ...resolved })),
     });

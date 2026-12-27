@@ -90,7 +90,7 @@ An entry with `variantOf` is a **variant** of another entry, its baseline, and g
 
 The goal for 5.0: over the five build tasks, at most 25% more tokens than on Express, and fewer than on NestJS and Hono if possible. The series `v5-gate` measures `expressots-5.0` beside `express-5.2`, `hono-5.0` and `nestjs-12.6`: 5 rounds × 5 tasks × 4 frameworks = **100 runs**, about **$11 to $13** and **65 to 80 minutes**.
 
-You need Node 22.18 or later, pnpm, Claude Code, signed in, and [bubblewrap](#what-the-agent-can-see). The commands are for bash and zsh, in the folder of this repository.
+You need Node 22.18 or later, pnpm, Claude Code, signed in, and [bubblewrap or Landlock](#what-the-agent-can-see). The commands are for bash and zsh, in the folder of this repository.
 
 **1. Check out the commit to measure,** in a folder of its own beside this repository, so that work on the framework does not move it:
 
@@ -105,7 +105,7 @@ git clone --branch main https://github.com/expressots/expressots ../expressots-5
 npm run agent:gate:check
 ```
 
-**3. See the plan,** also free. It must say `0 of 100 runs are recorded, 100 to do.`:
+**3. See the plan,** also free. It says what confines the agent, and it must say `0 of 100 runs are recorded, 100 to do.`:
 
 ```sh
 npm run agent:gate -- --plan
@@ -172,7 +172,7 @@ Four changes, T1 to T4, are measured in one **series** against one baseline, `v5
 
 ### The commands
 
-They work in bash and in zsh, pasted one block after the other. Begin in the folder that holds `benchmark` (this repository) and `expressots` (a clone of the framework) side by side. You need Node 22.18 or later, pnpm, and for the paid runs Claude Code, signed in, and [bubblewrap](#what-the-agent-can-see).
+They work in bash and in zsh, pasted one block after the other. Begin in the folder that holds `benchmark` (this repository) and `expressots` (a clone of the framework) side by side. You need Node 22.18 or later, pnpm, and for the paid runs Claude Code, signed in, and [bubblewrap or Landlock](#what-the-agent-can-see).
 
 **1. Check out the three commits**, each in a git worktree beside the clone. The branch you have checked out in `expressots` stays as it is:
 
@@ -338,11 +338,24 @@ An agent is added in [`harness/agents.ts`](harness/agents.ts): a command to star
 
 ### What the agent can see
 
-The agent runs inside [bubblewrap](https://github.com/containers/bubblewrap). The system is visible and read-only. Of the home folder it sees only its workspace, its own sign-in, and the Node installation. This repository is not visible to it, so the hidden checks and the reference fixes cannot be read, and neither can a checkout of the framework's source. It gets a private `/tmp` and its own process tree.
+The agent sees the system, read-only, and of the home folder only its workspace, its own sign-in, and the Node installation. It cannot read this repository, so not the hidden checks and the reference fixes, and not a checkout of the framework's source. There are two ways to do that, and `--sandbox bubblewrap` or `--sandbox landlock` chooses one. Without the option, the harness tries bubblewrap and then Landlock, takes the first that works, and refuses when neither does.
+
+- **[bubblewrap](https://github.com/containers/bubblewrap)** gives the agent a file system of its own, in which the rest is not there, with a private `/tmp` and its own process tree. It has to be installed, and needs user namespaces, which some servers and containers turn off.
+- **[Landlock](https://docs.kernel.org/userspace-api/landlock.html)** is part of Linux and needs only `python3`. Use Linux 6.2 or later: before that, Landlock does not stop a program from emptying a file outside. [`harness/landlock.py`](harness/landlock.py) takes the rights away before it starts the agent.
+
+What differs under Landlock:
+
+- What is outside is **denied instead of invisible**: the agent can learn that a file exists, but not read, list or change it. That includes `/tmp`. Its temporary folder is another one, named in `TMPDIR`, so a command that writes to `/tmp` by name fails, which can cost the agent a turn.
+- It has **no process tree of its own**: it sees that other processes run, and their command lines, but not their environment, folder or files. Below version 6 of Landlock it can send signals to processes of the same user. When a run ends, all the agent started is ended with it.
+- It gets **a home folder of its own for each run**, with a copy of its sign-in, and a short list of environment variables instead of all. A sign-in the run renewed is brought back, and the folder is deleted.
+
+**The network is open in both,** and so are Unix sockets that the user running the benchmark may use. Where that user can reach a Docker socket, an agent could get out through it, so do not run the benchmark there with an agent you do not trust.
+
+Each run records in `sandbox` which of the two it was; runs without that field used bubblewrap. A series does not mix them.
 
 It is started with none of the settings, memory or tool servers of the person running the benchmark, so two people measuring the same agent measure the same thing.
 
-`--no-sandbox` runs it unconfined. Use it to try the harness on a system without bubblewrap, not for results: unconfined, an agent can read the checks.
+`--no-sandbox` runs it unconfined. Use it to try the harness on a system where neither works, not for results: unconfined, an agent can read the checks.
 
 ## What is recorded
 

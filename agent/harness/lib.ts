@@ -3,6 +3,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as net from "node:net";
+import * as os from "node:os";
 import * as path from "node:path";
 
 /** The `agent/` folder of the repository. */
@@ -23,12 +24,18 @@ export interface Finished {
 export function sh(
     command: string,
     args: string[],
-    options: { cwd?: string; env?: Record<string, string | undefined>; timeoutMs?: number } = {},
+    options: {
+        cwd?: string;
+        env?: Record<string, string | undefined>;
+        /** All of the environment, instead of additions to this process's own. */
+        onlyEnv?: Record<string, string>;
+        timeoutMs?: number;
+    } = {},
 ): Finished {
     const started = Date.now();
     const done = spawnSync(command, args, {
         cwd: options.cwd,
-        env: { ...process.env, ...options.env },
+        env: options.onlyEnv ?? { ...process.env, ...options.env },
         encoding: "utf-8",
         timeout: options.timeoutMs ?? 10 * 60_000,
         maxBuffer: 256 * 1024 * 1024,
@@ -36,7 +43,7 @@ export function sh(
     return {
         status: done.status,
         stdout: done.stdout ?? "",
-        stderr: done.stderr ?? "",
+        stderr: done.stderr || (done.error ? String(done.error) : ""),
         ms: Date.now() - started,
         timedOut: (done.error as NodeJS.ErrnoException | undefined)?.code === "ETIMEDOUT",
     };
@@ -57,17 +64,28 @@ export function must(command: string, args: string[], options: Parameters<typeof
  * Run a program in its own process group, with a time limit. When the
  * limit passes, the whole group is stopped: an agent that started a dev
  * server must not leave it holding a port for the next run.
+ *
+ * @param options.onInterrupt - What to clean up when this process is told to
+ *   end meanwhile, for example with Ctrl+C. The group is ended first.
  */
 export function runGroup(
     command: string,
     args: string[],
-    options: { cwd: string; env?: Record<string, string | undefined>; timeoutMs: number; input?: string },
+    options: {
+        cwd: string;
+        env?: Record<string, string | undefined>;
+        /** All of the environment, instead of additions to this process's own. */
+        onlyEnv?: Record<string, string>;
+        timeoutMs: number;
+        input?: string;
+        onInterrupt?: () => void;
+    },
 ): Promise<Finished> {
     return new Promise((resolve) => {
         const started = Date.now();
         const child = spawn(command, args, {
             cwd: options.cwd,
-            env: { ...process.env, ...options.env },
+            env: options.onlyEnv ?? { ...process.env, ...options.env },
             detached: true,
             stdio: ["pipe", "pipe", "pipe"],
         });
@@ -76,6 +94,8 @@ export function runGroup(
         let timedOut = false;
         child.stdout.on("data", (chunk: Buffer) => (stdout += chunk.toString()));
         child.stderr.on("data", (chunk: Buffer) => (stderr += chunk.toString()));
+        // A program that ends without reading its input is no error of ours.
+        child.stdin.on("error", () => {});
         child.stdin.end(options.input ?? "");
 
         const stopGroup = (signal: NodeJS.Signals): void => {
@@ -85,20 +105,39 @@ export function runGroup(
                 // already gone
             }
         };
-        const timer = setTimeout(() => {
-            timedOut = true;
+        const end = (): void => {
             stopGroup("SIGTERM");
             setTimeout(() => stopGroup("SIGKILL"), 3000).unref();
+        };
+        const timer = setTimeout(() => {
+            timedOut = true;
+            end();
         }, options.timeoutMs);
 
-        child.on("error", (error) => {
+        const { onInterrupt } = options;
+        let interruptedBy: NodeJS.Signals | undefined;
+        const interrupt = (signal: NodeJS.Signals): void => {
+            if (!interruptedBy) end();
+            interruptedBy = signal;
+        };
+        const signals: NodeJS.Signals[] = onInterrupt ? ["SIGINT", "SIGTERM", "SIGHUP"] : [];
+        for (const signal of signals) process.on(signal, interrupt);
+        const finish = (): void => {
             clearTimeout(timer);
+            for (const signal of signals) process.off(signal, interrupt);
+            if (!interruptedBy) return;
+            onInterrupt!();
+            process.exit(128 + os.constants.signals[interruptedBy]);
+        };
+
+        child.on("error", (error) => {
+            finish();
             resolve({ status: null, stdout, stderr: stderr + String(error), ms: Date.now() - started, timedOut });
         });
         child.on("close", (status) => {
-            clearTimeout(timer);
             // Anything the program left running goes with it.
             stopGroup("SIGKILL");
+            finish();
             resolve({ status, stdout, stderr, ms: Date.now() - started, timedOut });
         });
     });
