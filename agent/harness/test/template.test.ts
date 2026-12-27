@@ -20,11 +20,12 @@ function setUp(t: { after(fn: () => void): void }) {
     write("repo/tpl/src/app.ts");
     write("repo/tpl/src/demo/a.ts");
     write("repo/tpl/README.md");
+    write("repo/tpl/package.json");
     write("repo/tpl/node_modules/x/index.js");
     write("base/src/app.ts");
-    const template: Template = { dir: "tpl", files: ["AGENTS.md"], omit: ["README.md", "src/demo/"] };
+    const template: Template = { dir: "tpl", files: ["AGENTS.md"], omit: ["README.md", "package.json", "src/demo/"] };
     const copy = () => copyTemplate(path.join(root, "repo"), template, path.join(root, "base"), path.join(root, "into"));
-    return { root, write, copy };
+    return { root, write, copy, template };
 }
 
 test("what is taken from a template is copied word for word, and nothing else", (t) => {
@@ -43,6 +44,34 @@ test("a file that is new in the template, or gone from it, is not passed over", 
     fs.rmSync(path.join(root, "repo/tpl/src/new.ts"));
     fs.rmSync(path.join(root, "repo/tpl/AGENTS.md"));
     assert.throws(copy, /no longer has AGENTS\.md/);
+});
+
+test("a template is found under its new name and under its old one", (t) => {
+    const { root, write, copy, template } = setUp(t);
+    const into = () => fs.readFileSync(path.join(root, "into/AGENTS.md"), "utf-8");
+    template.dir = ["starter", "tpl"];
+    copy();
+    assert.equal(into(), "The guidance,\nword for word.\n");
+    // What a checkout keeps of a folder after a rename, when it was installed in.
+    write("repo/starter/node_modules/x/index.js");
+    copy();
+    assert.equal(into(), "The guidance,\nword for word.\n");
+
+    fs.rmSync(path.join(root, "repo/starter"), { recursive: true });
+    fs.renameSync(path.join(root, "repo/tpl"), path.join(root, "repo/starter"));
+    write("repo/starter/AGENTS.md", "Of the new folder.\n");
+    write("repo/tpl/node_modules/x/index.js");
+    copy();
+    assert.equal(into(), "Of the new folder.\n");
+    write("repo/starter/src/new.ts");
+    assert.throws(copy, /^Error: starter is not what/);
+
+    fs.rmSync(path.join(root, "repo/starter"), { recursive: true });
+    assert.throws(copy, /has no template in starter or tpl/);
+});
+
+test("expressots-5.0 takes the starter by either name", () => {
+    assert.deepEqual(readFrameworks()["expressots-5.0"].template!.dir, ["templates/starter", "templates/v5-preview"]);
 });
 
 test("expressots-5.0 has the template's own guidance, and a known fix for each build task", () => {

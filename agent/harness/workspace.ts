@@ -64,7 +64,7 @@ export function createWorkspace(
 }
 
 /** Settings an agent may write, which a project's .gitignore hides from git. */
-const IGNORED_SETTINGS = [".env", ".dev.vars"];
+const IGNORED_SETTINGS = [".env", ".env.*", ".dev.vars"];
 
 /** Paths the agent changed, added or removed, relative to the workspace. */
 export function changedFiles(dir: string): string[] {

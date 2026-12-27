@@ -7,8 +7,11 @@ import { repoFor } from "./rounds.ts";
 
 /** A template of the framework's checkout that the starting project is made from. */
 export interface Template {
-    /** Its folder in the checkout. */
-    dir: string;
+    /**
+     * Its folder in the checkout, or the names the folder has had, the newest
+     * first: the first one the checkout has is used.
+     */
+    dir: string | string[];
     /** What the starting project takes from it, word for word. */
     files: string[];
     /** What it leaves out: files, and folders with a `/` at the end. */
@@ -163,12 +166,24 @@ function filesIn(dir: string): string[] {
 }
 
 /**
+ * Where a checkout has the template. A folder counts only with a manifest: git
+ * leaves the old one behind after a rename when an install is in it.
+ */
+export function templateDir(repo: string, { dir }: Pick<Template, "dir">): string {
+    const names = [dir].flat();
+    const found = names.find((name) => fs.existsSync(path.join(repo, name, "package.json")));
+    if (!found) throw new Error(`${repo} has no template in ${names.join(" or ")}.`);
+    return found;
+}
+
+/**
  * Copy the files a starting project takes from its template. Every file of
  * the template has to be taken, replaced by one of the base, or left out by
  * name, so that a template that changed does not go unnoticed.
  */
 export function copyTemplate(repo: string, template: Template, base: string, into: string): void {
-    const from = path.join(repo, template.dir);
+    const dir = templateDir(repo, template);
+    const from = path.join(repo, dir);
     const present = filesIn(from);
     const missing = template.files.filter((file) => !present.includes(file));
     const unknown = present.filter(
@@ -179,7 +194,7 @@ export function copyTemplate(repo: string, template: Template, base: string, int
     );
     if (missing.length > 0 || unknown.length > 0) {
         throw new Error(
-            `${template.dir} is not what ${path.basename(base)} was made from.` +
+            `${dir} is not what ${path.basename(base)} was made from.` +
                 (missing.length > 0 ? ` It no longer has ${missing.join(", ")}.` : "") +
                 (unknown.length > 0 ? ` New in it: ${unknown.join(", ")}.` : "") +
                 ' Decide on each file in "template" of frameworks.json (files or omit), or in the base.',
