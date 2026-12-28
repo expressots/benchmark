@@ -11,7 +11,7 @@ import { test } from "node:test";
 import { act, root } from "./stand-in.ts";
 
 const { agents } = await import("../agents.ts");
-const { prepareFrameworks } = await import("../frameworks.ts");
+const { prepareFrameworks, readFrameworks, templateDir } = await import("../frameworks.ts");
 const { ROOT } = await import("../lib.ts");
 const { trySandbox } = await import("../sandbox.ts");
 const { loadTasks } = await import("../tasks.ts");
@@ -20,6 +20,16 @@ const { changedFiles, createWorkspace } = await import("../workspace.ts");
 const repo = path.resolve(process.env.AGENT_TEST_REPO ?? path.join(ROOT, "..", "..", "expressots-5.0"));
 const noLandlock = trySandbox("landlock");
 const skip = noLandlock ?? (fs.existsSync(repo) ? false : `no checkout of the framework in ${repo}`);
+
+const BUILT = "test/built/main-builds-starts-answers-refuses-stops.spec.ts";
+const noStarter = fs.existsSync(repo) ? false : `no checkout of the framework in ${repo}`;
+
+test("base-v5 has the starter's test of the built application, but for its two routes", { skip: noStarter }, () => {
+    const { template, base } = readFrameworks()["expressots-5.0"];
+    const lines = (file: string) =>
+        fs.readFileSync(file, "utf-8").replace(/^const (OPEN|CLOSED) = ".*";$/gm, "const $1;").split("\n");
+    assert.deepEqual(lines(path.join(ROOT, base!, BUILT)), lines(path.join(repo, templateDir(repo, template!), BUILT)));
+});
 
 test("an agent can work in each of the four frameworks", { skip }, async (t) => {
     const frameworks = prepareFrameworks(["expressots-5.0", "express-5.2", "hono-5.0", "nestjs-12.6"], {
@@ -38,6 +48,8 @@ test("an agent can work in each of the four frameworks", { skip }, async (t) => 
                     tarballs: readable.map((item) => fs.readdirSync(item).length > 0),
                     checkout: attempt(() => fs.readdirSync(${JSON.stringify(repo)})),
                     test: shell("npm test"),
+                    // What the test of a built application writes, it deletes.
+                    left: fs.readdirSync(".").filter((name) => name.startsWith("dist-test-")),
                     build: shell("npm run build"),
                     // Again from the manifest and the lockfile, with nothing in the cache.
                     install: shell("rm -rf node_modules && npm install --no-audit --no-fund"),
@@ -50,6 +62,7 @@ test("an agent can work in each of the four frameworks", { skip }, async (t) => 
             assert.ok(answer, outcome.raw.slice(-2000));
             assert.equal(answer.checkout, "EACCES");
             assert.deepEqual(answer.tarballs, framework.readable.map(() => true));
+            assert.deepEqual(answer.left, []);
             for (const step of ["test", "build", "install", "after", "node", "git"]) {
                 assert.equal(answer[step].status, 0, `${step}: ${answer[step].output.slice(-2000)}`);
             }
