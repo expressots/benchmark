@@ -9,9 +9,12 @@
 //                burst at the start of each second: how long does a
 //                request wait when a thousand arrive together?
 //
-// Fastify, Express, Hono, the ExpressoTS v5 preview and NestJS also have a
-// guarded route, GET /me, which needs a bearer token. It is measured the
-// same way, into a table of its own.
+// Fastify, Express, Hono, ExpressoTS 5 and NestJS also have a guarded route,
+// GET /me, which needs a bearer token. It is measured the same way, into a
+// table of its own.
+//
+// --saturation-only leaves the bursts out. --baseline <checkout> measures the
+// v5 server of a second checkout of expressots in the same rounds.
 //
 // Every server runs in the same process conditions (NODE_ENV=production,
 // one process, logging off) and is measured in turn, several rounds over,
@@ -23,7 +26,7 @@ import * as path from "node:path";
 import { parseArgs } from "node:util";
 import { median, readJson, writeJson } from "../agent/harness/lib.ts";
 import { writeTable } from "./report.ts";
-import { conformance, GUARDED, HELLO, prepare, withServer, type Route } from "./servers.ts";
+import { conformance, GUARDED, HELLO, prepare, prepareBaseline, withServer, type Route } from "./servers.ts";
 
 const HERE = import.meta.dirname;
 
@@ -31,6 +34,8 @@ const { values } = parseArgs({
     options: {
         framework: { type: "string" },
         repo: { type: "string" },
+        baseline: { type: "string" },
+        "saturation-only": { type: "boolean", default: false },
         rounds: { type: "string", default: "3" },
         duration: { type: "string", default: "20" },
         connections: { type: "string", default: "100" },
@@ -43,8 +48,8 @@ const { values } = parseArgs({
 
 if (!values.framework) {
     console.error(
-        "Usage: node http/run.ts --framework <ExpressoTS version, or 'local'> [--repo <expressots checkout>] " +
-            "[--rounds <n>] [--duration <seconds>] [--connections <n>] [--rate <requests per second>] [--out <folder>] [--prepare-only] [--force]",
+        "Usage: node http/run.ts --framework <ExpressoTS version, or 'local'> [--repo <expressots checkout>] [--baseline <expressots checkout>] " +
+            "[--rounds <n>] [--duration <seconds>] [--connections <n>] [--rate <requests per second>] [--saturation-only] [--out <folder>] [--prepare-only] [--force]",
     );
     process.exit(2);
 }
@@ -74,9 +79,15 @@ async function measure(
     };
 }
 
-const { dir, commit, targets } = prepare(values.framework, values.repo);
+const { dir, commit, targets, leftOut } = prepare(values.framework, values.repo);
+if (leftOut) console.log(leftOut);
+const baseline = values.baseline ? prepareBaseline(values.baseline) : undefined;
+// Next to the v5 server it is compared with, so that the two are measured close together.
+if (baseline) targets.splice(targets.findIndex((target) => target.api === "v5") + 1, 0, baseline);
 if (values["prepare-only"]) {
-    console.log(`Installed and built in ${path.relative(process.cwd(), dir)}.`);
+    for (const folder of [dir, ...(baseline ? [baseline.dir] : [])]) {
+        console.log(`Installed and built in ${path.relative(process.cwd(), folder)}.`);
+    }
     process.exit(0);
 }
 // A machine that is busy with something else gives numbers that say more
@@ -95,15 +106,18 @@ if (load > cores / 4 && !values.force) {
 const autocannon = createRequire(path.join(dir, "package.json"))("autocannon") as (
     options: Record<string, unknown>,
 ) => Promise<any>;
-const versionOf = (name: string): string =>
-    readJson<{ version: string }>(path.join(dir, "node_modules", name, "package.json")).version;
+const versionOf = (name: string, folder = dir): string =>
+    readJson<{ version: string }>(path.join(folder, "node_modules", name, "package.json")).version;
 
 const rounds = Number(values.rounds);
 const duration = Number(values.duration);
 const connections = Number(values.connections);
 const rate = Number(values.rate);
+const bursts = !values["saturation-only"];
+const widest = Math.max(...targets.map((target) => target.name.length));
 interface Kept {
-    fixed: Measurement[];
+    /** The bursts. Absent when they are not measured. */
+    fixed?: Measurement[];
     saturated: Measurement[];
 }
 const samples = new Map<Route, Map<string, Kept>>([
@@ -115,7 +129,7 @@ for (let round = 1; round <= rounds; round++) {
     // Each round starts one place further along, so no server is always first.
     const order = targets.map((_, index) => targets[(index + round - 1) % targets.length]);
     for (const target of order) {
-        await withServer(dir, target, async (base) => {
+        await withServer(target, async (base) => {
             const wrong = (await conformance(target, base)).filter((check) => check.problem);
             if (wrong.length) {
                 throw new Error(`${target.name}: ${wrong.map((check) => `${check.what}: ${check.problem}`).join("; ")}`);
@@ -124,15 +138,16 @@ for (let round = 1; round <= rounds; round++) {
                 const url = base + route.path;
                 const headers = route.headers;
                 await measure(autocannon, url, { headers, connections, duration: 3 }); // warm-up, not recorded
-                const fixed = await measure(autocannon, url, { headers, connections, duration, overallRate: rate });
+                const fixed = bursts && (await measure(autocannon, url, { headers, connections, duration, overallRate: rate }));
                 const saturated = await measure(autocannon, url, { headers, connections, duration });
-                const kept = samples.get(route)!.get(target.name) ?? { fixed: [], saturated: [] };
-                kept.fixed.push(fixed);
+                const kept = samples.get(route)!.get(target.name) ?? { ...(bursts && { fixed: [] }), saturated: [] };
+                if (fixed) kept.fixed!.push(fixed);
                 kept.saturated.push(saturated);
                 samples.get(route)!.set(target.name, kept);
                 console.log(
-                    `round ${round}  ${target.name.padEnd(21)} ${route.path.padEnd(6)} burst p99 ${fixed.latency.p99} ms` +
-                        `   saturation ${saturated.requestsPerSecond} req/s`,
+                    `round ${round}  ${target.name.padEnd(widest)} ${route.path.padEnd(6)}` +
+                        (fixed ? ` burst p99 ${fixed.latency.p99} ms  ` : "") +
+                        ` saturation ${saturated.requestsPerSecond} req/s`,
                 );
             }
         });
@@ -150,8 +165,9 @@ const rowsOf = (route: Route) =>
             return {
                 name: target.name,
                 kind: target.kind,
-                version: versionOf(target.package),
-                fixedLoad: {
+                version: versionOf(target.package, target.dir),
+                commit: target.commit,
+                fixedLoad: kept.fixed && {
                     latencyAverageMs: mid(kept.fixed.map((m) => m.latency.average)),
                     latencyP50Ms: mid(kept.fixed.map((m) => m.latency.p50)),
                     latencyP90Ms: mid(kept.fixed.map((m) => m.latency.p90)),
@@ -181,7 +197,9 @@ const cpu = os.cpus();
 const report = {
     date: new Date().toISOString().slice(0, 10),
     expressots: { label: values.framework, version: versionOf("@expressots/core"), commit },
-    method: { rounds, durationSeconds: duration, connections, fixedRatePerSecond: rate, tool: `autocannon ${versionOf("autocannon")}` },
+    method: { rounds, durationSeconds: duration, connections, fixedRatePerSecond: bursts ? rate : undefined, tool: `autocannon ${versionOf("autocannon")}` },
+    burstsMeasured: bursts,
+    leftOut,
     reliable,
     loadAverage: { before: Math.round(load * 10) / 10, after: Math.round(loadAfter * 10) / 10 },
     machine: {
