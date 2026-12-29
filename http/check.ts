@@ -13,11 +13,12 @@ if (!values.framework) {
     process.exit(2);
 }
 
-const { dir, targets } = prepare(values.framework, values.repo);
+const { targets, leftOut } = prepare(values.framework, values.repo);
+if (leftOut) console.log(leftOut);
 let failed = 0;
 for (const target of targets) {
     console.log(target.name);
-    for (const { what, problem } of await withServer(dir, target, (base) => conformance(target, base))) {
+    for (const { what, problem } of await withServer(target, (base) => conformance(target, base))) {
         console.log(`  ${problem ? "FAIL" : "ok  "}  ${what}${problem ? `: ${problem}` : ""}`);
         if (problem) failed++;
     }

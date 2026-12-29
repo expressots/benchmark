@@ -11,8 +11,11 @@ interface Row {
     name: string;
     kind: string;
     version: string;
+    /** For the baseline: the commit it was built from. */
+    commit?: string;
     spread: number;
-    fixedLoad: { latencyP50Ms: number; latencyP99Ms: number; errors: number };
+    /** The bursts. Absent when they were not measured. */
+    fixedLoad?: { latencyP50Ms: number; latencyP99Ms: number; errors: number };
     saturation: { requestsPerSecond: number; latencyP99Ms: number; errors: number };
 }
 
@@ -21,7 +24,11 @@ export interface Report {
     expressots: { label: string; version: string; commit?: string };
     reliable: boolean;
     loadAverage: { before: number; after: number };
-    method: { rounds: number; durationSeconds: number; connections: number; fixedRatePerSecond: number; tool: string };
+    method: { rounds: number; durationSeconds: number; connections: number; fixedRatePerSecond?: number; tool: string };
+    /** False when only saturation was measured. Not in results from before that was possible. */
+    burstsMeasured?: boolean;
+    /** Which servers this version of ExpressoTS cannot run, and why. */
+    leftOut?: string;
     machine: { cpu: string; cores: number; memoryGb: number; os: string; node: string };
     /** `GET /hello`, on every server. */
     results: Row[];
@@ -43,26 +50,39 @@ export function table(report: Report): string {
         : "> **Not reliable.** The machine was doing other work during this measurement" +
           (noisy.length ? `, and the rounds of ${noisy.join(", ")} differ by more than a quarter` : "") +
           ". Measure again on an idle machine before using these figures.\n\n";
-    const burst = report.method.fixedRatePerSecond.toLocaleString("en-US");
+    const bursts = report.burstsMeasured !== false;
+    const burst = report.method.fixedRatePerSecond?.toLocaleString("en-US");
     // A build of a checkout carries the version of the last release in its
     // manifest. Name the commit beside it, or the row reads as that release.
-    const commit = report.expressots.commit;
-    const version = (row: Row): string =>
-        commit && row.name.startsWith("ExpressoTS") ? `${row.version}, built from ${commit}` : row.version;
+    const version = (row: Row): string => {
+        const commit = row.commit ?? report.expressots.commit;
+        return commit && row.name.startsWith("ExpressoTS") ? `${row.version}, built from ${commit}` : row.version;
+    };
+    const line = (cells: string[]): string => `| ${cells.join(" | ")} |`;
+    const columns = [
+        ...["Server", "Version", "Kind", "Requests per second", "p99 at saturation"],
+        ...(bursts ? [`p50 in a burst of ${burst}`, `p99 in a burst of ${burst}`] : []),
+        "Errors",
+    ];
     const tableOf = (rows: Row[]): string =>
         [
-            `| Server | Version | Kind | Requests per second | p99 at saturation | p50 in a burst of ${burst} | p99 in a burst of ${burst} | Errors |`,
-            "| --- | --- | --- | --- | --- | --- | --- | --- |",
-            ...fastestFirst(rows).map(
-                (row) =>
-                    `| ${row.name} | ${version(row)} | ${row.kind} | ${row.saturation.requestsPerSecond.toLocaleString("en-US")} | ` +
-                    `${row.saturation.latencyP99Ms} ms | ${row.fixedLoad.latencyP50Ms} ms | ${row.fixedLoad.latencyP99Ms} ms | ` +
-                    `${row.fixedLoad.errors + row.saturation.errors} |`,
+            line(columns),
+            line(columns.map(() => "---")),
+            ...fastestFirst(rows).map((row) =>
+                line([
+                    row.name,
+                    version(row),
+                    row.kind,
+                    row.saturation.requestsPerSecond.toLocaleString("en-US"),
+                    `${row.saturation.latencyP99Ms} ms`,
+                    ...(row.fixedLoad ? [`${row.fixedLoad.latencyP50Ms} ms`, `${row.fixedLoad.latencyP99Ms} ms`] : []),
+                    String((row.fixedLoad?.errors ?? 0) + row.saturation.errors),
+                ]),
             ),
         ].join("\n") + "\n";
     return (
         warning +
-        `Measured on Node.js ${report.machine.node}.\n\n` +
+        `Measured on Node.js ${report.machine.node}.${bursts ? "" : " Bursts were not measured."}${report.leftOut ? ` ${report.leftOut}` : ""}\n\n` +
         tableOf(report.results) +
         (report.guarded?.length ? `\nThe guarded route, \`GET /me\` with a bearer token:\n\n${tableOf(report.guarded)}` : "")
     );

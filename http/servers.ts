@@ -16,42 +16,51 @@ export interface Target {
     name: string;
     /** What it is, for the report. */
     kind: string;
-    command: string[];
+    script: string;
     package: string;
     /** It also has the guarded route, `GET /me`. */
     guarded?: boolean;
-    /** It needs `@expressots/core/next`, which 4.6 is the first version to have. */
-    v5?: boolean;
+    /** The API of ExpressoTS it is written in: v4's, which core has before 5.0, or v5's, which it has from 4.6. */
+    api?: "v4" | "v5";
+}
+
+/** A server in the folder it was installed in. */
+export interface Installed extends Target {
+    dir: string;
+    /** For the baseline: the commit it was built from. */
+    commit?: string;
 }
 
 const TARGETS: Target[] = [
-    { name: "Fastify", kind: "HTTP server", command: ["node", "apps/fastify/server.mjs"], package: "fastify", guarded: true },
-    { name: "Express", kind: "HTTP server", command: ["node", "apps/express/server.mjs"], package: "express", guarded: true },
-    { name: "Hono", kind: "HTTP framework", command: ["node", "apps/hono/server.mjs"], package: "hono", guarded: true },
+    { name: "Fastify", kind: "HTTP server", script: "apps/fastify/server.mjs", package: "fastify", guarded: true },
+    { name: "Express", kind: "HTTP server", script: "apps/express/server.mjs", package: "express", guarded: true },
+    { name: "Hono", kind: "HTTP framework", script: "apps/hono/server.mjs", package: "hono", guarded: true },
     {
         name: "ExpressoTS micro()",
         kind: "Framework, functional API",
-        command: ["node", "apps/expressots-micro/server.mjs"],
+        script: "apps/expressots-micro/server.mjs",
         package: "@expressots/adapter-express",
+        api: "v4",
     },
     {
         name: "ExpressoTS",
         kind: "Framework, controllers and DI",
-        command: ["node", "dist/expressots/main.js"],
+        script: "dist/expressots/main.js",
         package: "@expressots/adapter-express",
+        api: "v4",
     },
     {
-        name: "ExpressoTS v5 preview",
+        name: "ExpressoTS 5",
         kind: "Framework, controllers and DI",
-        command: ["node", "dist/expressots-v5/main.js"],
+        script: "dist/expressots-v5/main.js",
         package: "@expressots/core",
         guarded: true,
-        v5: true,
+        api: "v5",
     },
     {
         name: "NestJS",
         kind: "Framework, controllers and DI",
-        command: ["node", "dist/nest/main.js"],
+        script: "dist/nest/main.js",
         package: "@nestjs/core",
         guarded: true,
     },
@@ -109,7 +118,9 @@ export interface Prepared {
     dir: string;
     commit?: string;
     /** The servers this version of ExpressoTS can run. */
-    targets: Target[];
+    targets: Installed[];
+    /** Which servers it cannot run, and why. */
+    leftOut?: string;
 }
 
 /**
@@ -157,22 +168,49 @@ export function prepare(label: string, repo?: string): Prepared {
             console.log(`Installing the servers with ExpressoTS ${label}...`);
             must("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund"], { cwd: dir });
         }
+        // 5.0 has v4's API only as errors that name the fix, so its servers do not compile.
+        if (!coreHas(dir, "./di")) {
+            for (const app of ["expressots", "expressots-micro"]) fs.rmSync(path.join(dir, "apps", app), { recursive: true });
+        }
         const tsc = path.join(dir, "node_modules", ".bin", "tsc");
         must(tsc, ["-p", "tsconfig.json"], { cwd: dir });
         // Its decorators are the standard ones, not the legacy ones the
         // other two TypeScript servers use, so it is a build of its own.
-        if (hasV5(dir)) must(tsc, ["-p", "tsconfig.v5.json"], { cwd: dir });
+        if (coreHas(dir, "./next")) must(tsc, ["-p", "tsconfig.v5.json"], { cwd: dir });
         writeJson(stamp, { commit, sources });
     }
-    const v5 = hasV5(dir);
-    if (!v5) console.log(`ExpressoTS ${label} has no @expressots/core/next: the v5 preview is left out.`);
-    return { dir, commit, targets: TARGETS.filter((target) => v5 || !target.v5) };
+    const v4 = coreHas(dir, "./di");
+    const v5 = coreHas(dir, "./next");
+    const version = `ExpressoTS ${commit ?? label}`;
+    const leftOut = !v5
+        ? `${version} has no @expressots/core/next: the v5 preview is left out.`
+        : !v4
+          ? `${version} has v4's API only in @expressots/compat: the servers "ExpressoTS" and "ExpressoTS micro()" are left out.`
+          : undefined;
+    const targets = TARGETS.filter(({ api }) => (api === "v4" ? v4 : api === "v5" ? v5 : true)).map((target) => ({
+        ...target,
+        // Beside v4's API, v5 is a preview.
+        name: target.api === "v5" && v4 ? "ExpressoTS v5 preview" : target.name,
+        dir,
+    }));
+    return { dir, commit, targets, leftOut };
 }
 
-/** Whether the installed core has the v5 API. */
-function hasV5(dir: string): boolean {
+/** The v5 server of a second checkout, to measure beside the others. */
+export function prepareBaseline(repo: string): Installed {
+    const { commit, targets } = prepare("local", repo);
+    const v5 = targets.find((target) => target.api === "v5");
+    if (!v5) throw new Error(`The baseline ${commit} has no @expressots/core/next, so there is no v5 server to measure.`);
+    return { ...v5, name: `${v5.name}, baseline ${commit}`, commit };
+}
+
+/**
+ * Whether the installed core has this entry. `./next` is the v5 API. `./di`
+ * is v4's container: it left core in the commit that made its root v5.
+ */
+function coreHas(dir: string, entry: string): boolean {
     const core = path.join(dir, "node_modules", "@expressots", "core", "package.json");
-    return "./next" in (readJson<{ exports?: Record<string, unknown> }>(core).exports ?? {});
+    return entry in (readJson<{ exports?: Record<string, unknown> }>(core).exports ?? {});
 }
 
 export interface Check {
@@ -232,11 +270,12 @@ export async function conformance(target: Target, base: string): Promise<Check[]
 }
 
 /** Start a server, wait until it answers, use it and stop it. */
-export async function withServer<T>(dir: string, target: Target, use: (base: string) => Promise<T>): Promise<T> {
+export async function withServer<T>(target: Installed, use: (base: string) => Promise<T>): Promise<T> {
     const port = await freePort();
     const base = `http://127.0.0.1:${port}`;
-    const child = spawn(target.command[0], target.command.slice(1), {
-        cwd: dir,
+    // The Node.js that runs this, which is the one the result names. `node` on the PATH can be another.
+    const child = spawn(process.execPath, [target.script], {
+        cwd: target.dir,
         env: { ...process.env, PORT: String(port), BENCH_TOKEN: TOKEN, NODE_ENV: "production", NO_COLOR: "1" },
         detached: true,
         stdio: "ignore",
