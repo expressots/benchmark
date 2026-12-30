@@ -1,0 +1,42 @@
+name: Speed comparison
+on:
+  push:
+    branches: ["measure/**"]
+permissions:
+  contents: read
+env:
+  NEW: 29cdd73e4
+  OLD: dfd805ef5
+jobs:
+  measure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24, 26]
+        machine: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: benchmark, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Build the candidate and the baseline
+        run: |
+          npm install -g pnpm@10.14.0
+          for p in "expressots $NEW" "before $OLD"; do set -- $p
+            git clone -q https://github.com/expressots/expressots $1
+            git -C $1 checkout -q --detach $2
+            (cd $1 && pnpm install --frozen-lockfile)
+          done
+          cd benchmark && node http/run.ts --framework local --repo ../expressots --baseline ../before --prepare-only
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ matrix.node }}" }
+      - name: Measure on a quiet machine
+        run: |
+          for i in $(seq 60); do awk '{exit !($1<0.5)}' /proc/loadavg && break; sleep 10; done
+          cd benchmark && node http/run.ts --framework local --repo ../expressots --baseline ../before --saturation-only --rounds 7 --duration 10 --out ../out
+      - name: Result
+        run: node benchmark/.github/speed-result.mjs out | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with: { name: "node${{ matrix.node }}-${{ matrix.machine }}", path: out }
