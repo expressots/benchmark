@@ -5,8 +5,8 @@ on:
 permissions:
   contents: read
 env:
-  NEW: 29cdd73e4
-  OLD: dfd805ef5
+  NEW: 34c2df3a9
+  OLD: 1efeb9ba3
 jobs:
   measure:
     runs-on: ubuntu-24.04
@@ -16,6 +16,11 @@ jobs:
       matrix:
         node: [22, 24, 26]
         machine: [1, 2, 3]
+        include:
+          - { node: 24, machine: 4 }
+          - { node: 24, machine: 5 }
+          - { node: 24, machine: 6 }
+          - { node: 24, machine: 7 }
     steps:
       - uses: actions/checkout@v4
         with: { path: benchmark, persist-credentials: false }
